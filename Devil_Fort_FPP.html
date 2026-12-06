@@ -1,0 +1,2705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DEVIL FORT — The Last Watch | First Person</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+  <!-- PeerJS for cross-device WebRTC Multiplayer via Room Code -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #050509;
+      --panel-bg: rgba(14, 12, 20, 0.92);
+      --border-glow: #8a1c33;
+      --crimson: #ff3355;
+      --gold: #f5c242;
+      --cyan: #00e5ff;
+      --emerald: #00ff88;
+      --text-main: #ece6f2;
+      --text-dim: #9a8fa6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text-main);
+    }
+
+    #gameCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* UI OVERLAYS */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(18, 8, 16, 0.84) 0%, rgba(3, 2, 6, 0.97) 100%);
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .title-banner {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .title-banner h1 {
+      font-size: clamp(2.2rem, 5vw, 4rem);
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 0 0 18px #ff1e42, 0 0 40px #800016, 0 4px 10px #000;
+      font-weight: 900;
+    }
+
+    .title-banner p {
+      color: var(--text-dim);
+      font-size: 0.98rem;
+      letter-spacing: 2px;
+      margin-top: 6px;
+      text-transform: uppercase;
+    }
+
+    .menu-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 51, 85, 0.35);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), inset 0 0 25px rgba(138, 28, 51, 0.15);
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 680px;
+      backdrop-filter: blur(10px);
+    }
+
+    .menu-card h2 {
+      font-size: 1.35rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+      color: var(--gold);
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 600px) {
+      .mode-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mode-btn {
+      background: linear-gradient(145deg, rgba(35, 22, 42, 0.95), rgba(16, 11, 22, 0.95));
+      border: 1px solid rgba(255, 68, 102, 0.4);
+      border-radius: 10px;
+      padding: 20px 14px;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+    }
+
+    .mode-btn:hover {
+      transform: translateY(-3px);
+      border-color: var(--crimson);
+      box-shadow: 0 0 22px rgba(255, 51, 85, 0.4);
+      background: linear-gradient(145deg, rgba(58, 22, 40, 0.95), rgba(26, 12, 24, 0.95));
+    }
+
+    .mode-btn .mode-icon {
+      font-size: 2rem;
+    }
+
+    .mode-btn .mode-title {
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+
+    .mode-btn .mode-desc {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(40, 28, 48, 0.9);
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: 0.2s;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    .btn:hover {
+      border-color: #fff;
+      background: rgba(70, 40, 68, 0.95);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #b81432, #7a091e);
+      border-color: #ff4d6d;
+      box-shadow: 0 0 15px rgba(255, 51, 85, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #d91b3e, #960c26);
+      box-shadow: 0 0 24px rgba(255, 51, 85, 0.65);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #b8860b, #705004);
+      border-color: var(--gold);
+      color: #fff;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    .input-group label {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .input-group input {
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(8, 6, 12, 0.9);
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-align: center;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .input-group input:focus {
+      border-color: var(--crimson);
+      box-shadow: 0 0 12px rgba(255, 51, 85, 0.4);
+    }
+
+    .room-code-box {
+      background: rgba(0, 0, 0, 0.65);
+      border: 2px dashed var(--gold);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      margin: 14px 0;
+    }
+
+    .room-code-box .code-label {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .room-code-box .code-value {
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: 8px;
+      color: var(--gold);
+      margin-top: 4px;
+      text-shadow: 0 0 12px rgba(245, 194, 66, 0.5);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .player-slots {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .slot-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .slot-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .slot-info {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.85rem;
+    }
+
+    .slot-name {
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .slot-status {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+
+    .rules-list {
+      font-size: 0.83rem;
+      color: #ccc2d6;
+      line-height: 1.55;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 14px 18px;
+      border-radius: 8px;
+      border-left: 3px solid var(--crimson);
+      margin-top: 12px;
+    }
+
+    .rules-list li {
+      margin-bottom: 5px;
+      list-style-position: inside;
+    }
+
+    /* IN-GAME HUD */
+    #hud {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      background: rgba(10, 8, 16, 0.82);
+      border: 1px solid rgba(255, 68, 102, 0.35);
+      border-radius: 10px;
+      padding: 10px 14px;
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .room-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .room-name {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .room-sub {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .objective-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 380px;
+    }
+
+    .obj-item {
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .obj-done {
+      color: var(--emerald);
+      text-decoration: line-through;
+    }
+
+    .obj-active {
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .team-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 200px;
+    }
+
+    .team-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.78rem;
+    }
+
+    .team-player-tag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .team-room-tag {
+      color: var(--text-dim);
+      font-size: 0.72rem;
+    }
+
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    /* CLUE MODAL & ALERTS */
+    #clueModal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      background: radial-gradient(circle, #241710 0%, #120b07 100%);
+      border: 2px solid #d49b35;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.95), 0 0 25px rgba(212, 155, 53, 0.35);
+      border-radius: 12px;
+      padding: 26px;
+      max-width: 500px;
+      width: 92%;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    #clueModal h3 {
+      color: var(--gold);
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    #clueModal .riddle-text {
+      font-style: italic;
+      font-size: 1.05rem;
+      color: #f7e6c4;
+      line-height: 1.6;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(212, 155, 53, 0.3);
+      margin-bottom: 14px;
+    }
+
+    #clueModal .clue-meta {
+      font-size: 0.83rem;
+      color: #b8a686;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    #toastBanner {
+      position: absolute;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      background: rgba(18, 10, 22, 0.92);
+      border: 1px solid var(--gold);
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #fff;
+      box-shadow: 0 6px 25px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      transition: opacity 0.3s;
+      text-align: center;
+    }
+
+    #caughtBanner {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      background: radial-gradient(circle, rgba(160, 0, 25, 0.55) 0%, rgba(10, 0, 2, 0.92) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    #caughtBanner h2 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      color: #ff2a4b;
+      text-shadow: 0 0 25px #ff002b, 0 4px 12px #000;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    #caughtBanner p {
+      font-size: 1.15rem;
+      color: #fff;
+      max-width: 540px;
+    }
+
+    /* INTERACT PROMPT */
+    #interactPrompt {
+      position: absolute;
+      bottom: 110px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 8;
+      background: rgba(12, 10, 18, 0.92);
+      border: 1.5px solid var(--gold);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(245, 194, 66, 0.35);
+    }
+
+    /* MOBILE TOUCH CONTROLS */
+    #touchControls {
+      display: none;
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      z-index: 9;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    @media (pointer: coarse), (max-width: 820px) {
+      #touchControls {
+        display: flex;
+      }
+    }
+
+    .joystick-zone {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      position: relative;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 51, 85, 0.75);
+      border: 2px solid #fff;
+      position: absolute;
+      top: 36px;
+      left: 36px;
+      pointer-events: none;
+    }
+
+    .touch-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(25, 18, 34, 0.88);
+      border: 2px solid var(--gold);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      touch-action: manipulation;
+    }
+  </style>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ===== AAA VISUAL LAYER ===== */
+    body, html { font-family: 'Rajdhani', 'Segoe UI', sans-serif; }
+    #gameCanvas { filter: contrast(1.1) saturate(1.2) brightness(1.04); }
+    #fx { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+    #grain { position: absolute; inset: -50%; opacity: .075; mix-blend-mode: overlay; animation: grn .5s steps(6) infinite; }
+    #fx::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.09) 0 1px, transparent 1px 3px); opacity: .45; }
+    @keyframes grn { 0%{transform:translate(0,0)} 20%{transform:translate(-5%,3%)} 40%{transform:translate(4%,-6%)} 60%{transform:translate(-3%,5%)} 80%{transform:translate(6%,2%)} 100%{transform:translate(0,0)} }
+    .title-banner h1, .menu-card h2, #caughtBanner h2 { font-family: 'Cinzel', Georgia, serif; }
+    .title-banner h1 { background: linear-gradient(180deg, #fff 8%, #ffb3c0 42%, #c41e3a 82%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+      filter: drop-shadow(0 0 18px rgba(255,30,66,.75)) drop-shadow(0 4px 6px #000); animation: flick 6s infinite; }
+    @keyframes flick { 0%,91%,95%,100%{opacity:1} 92%{opacity:.65} 93%{opacity:1} 96%{opacity:.8} }
+    #mainMenuOverlay { background: radial-gradient(ellipse at 50% 125%, rgba(130,10,35,.6), transparent 60%), radial-gradient(circle at center, rgba(18,8,16,.8), rgba(3,2,6,.97)); }
+    #mainMenuOverlay::before { content: ''; position: absolute; inset: -20%; pointer-events: none; animation: drift 24s ease-in-out infinite alternate;
+      background: radial-gradient(40% 30% at 20% 70%, rgba(150,160,210,.11), transparent), radial-gradient(35% 25% at 80% 35%, rgba(180,150,210,.09), transparent), radial-gradient(30% 30% at 55% 15%, rgba(255,60,90,.07), transparent); }
+    @keyframes drift { from{transform:translate(-4%,2%) scale(1)} to{transform:translate(4%,-3%) scale(1.12)} }
+    .menu-card { border-radius: 4px; border: 1px solid rgba(255,51,85,.45); box-shadow: 0 0 60px rgba(0,0,0,.95), 0 0 30px rgba(138,28,51,.3), inset 0 0 0 1px rgba(245,194,66,.14), inset 0 0 40px rgba(138,28,51,.18); }
+    .mode-btn, .btn { border-radius: 3px; letter-spacing: 2px; position: relative; overflow: hidden; }
+    .mode-btn::after, .btn::after { content: ''; position: absolute; top: 0; left: -80%; width: 50%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.18), transparent); transform: skewX(-20deg); transition: left .5s; }
+    .mode-btn:hover::after, .btn:hover::after { left: 130%; }
+    #hud, #hud * { text-shadow: 0 1px 6px #000; }
+  </style>
+
+  <style>
+    /* ===== VOICE CHAT PANEL ===== */
+    #voicePanel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; display: flex; gap: 6px; align-items: center;
+      padding: 6px 8px; background: rgba(10,8,16,.85); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; backdrop-filter: blur(8px); }
+    #voicePanel button { background: rgba(40,28,48,.9); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 7px 14px;
+      font: 700 13px Rajdhani, 'Segoe UI', sans-serif; letter-spacing: 1px; cursor: pointer; }
+    #voicePanel button.on { border-color: #00ff88; box-shadow: 0 0 12px rgba(0,255,136,.5); }
+    #voicePanel button.talk { background: rgba(0,130,75,.95); }
+    #vcSt { font: 700 12px Rajdhani, sans-serif; color: #9fe; min-width: 18px; }
+    @media (max-width: 700px) { #voicePanel { bottom: auto; top: 8px; } }
+  </style>
+<style>
+:root{--gold:#d7bb83;--crimson:#ba6c56;--text-dim:#a8b0af;--panel-bg:rgba(13,19,21,.89);--emerald:#b5c9a3}
+body,html{font-family:Georgia,'Times New Roman',serif;background:#081013}
+#gameCanvas{filter:none;touch-action:none}
+#mainMenuOverlay{align-items:flex-start;padding:6vh 7vw;background:linear-gradient(90deg,rgba(4,10,13,.94),rgba(4,10,13,.66) 45%,rgba(4,10,13,.12));}
+#mainMenuOverlay::before{display:none}.title-banner{text-align:left;position:relative;z-index:1;margin-bottom:30px}.title-banner h1{font:400 clamp(40px,6vw,88px)/1.1 Georgia,serif;color:#e5dfcf;background:none;filter:none;letter-spacing:8px;animation:none}.title-banner p{font:11px/1.8 sans-serif;letter-spacing:4px;color:#cab994}
+.menu-card{border:1px solid #9f9b7a45;border-radius:2px;box-shadow:0 15px 70px #0005;background:rgba(10,18,21,.84);backdrop-filter:blur(16px);max-width:640px;padding:25px}
+.menu-card h2{font:400 24px Georgia,serif;color:#e1d9c5;text-transform:none;letter-spacing:.5px;text-align:left;border-bottom:1px solid #b6ad8a30;padding-bottom:16px}
+.mode-grid{gap:8px}.mode-btn{background:#18212455;border:1px solid #c0b39435;align-items:flex-start;padding:20px 12px;gap:12px;text-align:left}.mode-btn:hover{background:#443d2b80;border-color:#d7bb83;box-shadow:none;transform:translateY(-2px)}.mode-icon{filter:grayscale(1);opacity:.65;font-size:23px!important}.mode-title{font:500 15px sans-serif!important;letter-spacing:.2px!important}.mode-desc{font:12px/1.65 sans-serif!important;color:#b4bab7!important}
+.rules-list{font:11px/1.65 sans-serif;color:#a9b3b1;background:transparent;border-left:1px solid #bba77e55;padding:5px 12px}.rules-list li{margin-bottom:6px}.rules-list li:nth-child(2),.rules-list li:nth-child(4){display:none}.rules-list strong{font-weight:500;color:#d7d8cb}
+.btn{font:11px sans-serif;background:#202a2d;border:1px solid #a69a7c60;box-shadow:none;padding:13px 18px}.btn-gold,.btn-primary{background:#9f8a5c;color:#101719;border-color:#c7b789}.btn:hover{background:#485052;box-shadow:none}
+#hud{padding:24px 30px;font-family:Arial,sans-serif;pointer-events:none}#hud *{text-shadow:0 2px 6px #000}.hud-panel{background:linear-gradient(100deg,#071014b0,transparent);border:0;border-left:1px solid #d5bf8f70;border-radius:0;backdrop-filter:none;padding:7px 14px;pointer-events:none}.room-name{font:18px Georgia,serif;color:#e6decc;letter-spacing:1px;text-transform:none}.room-sub{font-size:10px;line-height:1.7}.team-panel{min-width:150px}.team-panel>div:first-child{font-size:9px!important}.team-row{font-size:10px}.team-room-tag{font-size:9px}.objective-box{max-width:320px}.obj-item{font-size:10px;line-height:1.7}.hud-bottom>.hud-panel:first-child{max-width:470px!important;font-size:10px!important}.hud-bottom{padding-bottom:5px}.hud-bottom>.hud-panel:last-child{border:none}
+#fppHUD{position:absolute;inset:0;z-index:6;pointer-events:none;font:10px Arial,sans-serif;color:#e9e6d7}#crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;border:1px solid #fff9;border-radius:50%;box-shadow:0 0 5px #000}#compass{position:absolute;top:25px;left:50%;transform:translateX(-50%);letter-spacing:5px;color:#d4cfbd}#lookHint{position:absolute;bottom:115px;width:100%;text-align:center;letter-spacing:2px;opacity:.7}#stance{position:absolute;bottom:78px;right:40px;letter-spacing:2px;color:#bcbeb1}#settingsButton{pointer-events:auto;position:absolute;right:28px;top:145px;color:#e3ddcc;background:#111d2280;border:1px solid #bda56c60;padding:8px 12px;cursor:pointer}#danger{position:absolute;bottom:155px;left:50%;width:160px;height:2px;background:#ffffff15;transform:translateX(-50%);opacity:0;transition:opacity .3s}#dangerFill{height:100%;width:0;display:block;background:#ce775a;box-shadow:0 0 12px #d84b36}
+#interactPrompt{bottom:190px;background:#091113c9;border:1px solid #bca47188;box-shadow:none;border-radius:2px;font:12px Arial,sans-serif;padding:13px 20px;letter-spacing:1px}#toastBanner{top:160px;border:0;border-left:2px solid #cfb780;background:#111a1edb;border-radius:0;font:12px/1.5 Arial,sans-serif;max-width:75vw;font-weight:400;padding:12px 20px}#clueModal{background:#192020f5;border:1px solid #b7a77a;border-radius:0}#clueModal h3{font:22px Georgia,serif}#clueModal .riddle-text{border:0;background:#070e1055;font-size:17px}#clueModal .clue-meta{font:12px/1.8 Arial,sans-serif}#caughtBanner h2{font:36px Georgia,serif;letter-spacing:2px;text-shadow:none;color:#e7c3b0}#caughtBanner p{font:14px/1.8 Arial,sans-serif}
+#pauseMenu{z-index:40;background:#061015a6;font-family:Arial,sans-serif}.eyebrow{font:9px Arial,sans-serif;letter-spacing:3px;color:#c0ad82;margin-bottom:16px}.setting{margin:18px 0;display:flex;align-items:center;justify-content:space-between;gap:20px;font:12px Arial,sans-serif}.setting select{background:#18272c;color:#dedacb;border:1px solid #a5956c55;padding:10px;font-size:12px}.setting input[type=range]{width:48%;accent-color:#bea978}.setting input[type=checkbox]{accent-color:#bea978}.controls,#pauseInfo{font:12px/1.9 Arial,sans-serif;color:#a9b9b6}.controls{margin-top:22px}#pauseInfo{margin-bottom:12px}#mapPanel{position:absolute;right:24px;top:180px;z-index:12;padding:20px;background:#101a1ef0;border:1px solid #c6b08055;color:#c9c9b8;font:11px/1.7 Arial,sans-serif}#mapPanel h3{font:10px Arial,sans-serif;letter-spacing:4px;margin-bottom:14px}#mapCanvas{display:block;width:360px;max-width:75vw;margin-bottom:10px}
+#transitionVeil{position:absolute;inset:0;pointer-events:none;z-index:19;background:#050b10;opacity:0}#cinemaBars{position:absolute;inset:0;z-index:12;pointer-events:none}#cinemaBars>div{position:absolute;left:0;right:0;height:10vh;background:#020609}#cinemaBars>div:last-child{bottom:0}#cinemaCaption{position:absolute;left:0;right:0;bottom:15vh;text-align:center;z-index:13;pointer-events:none;text-shadow:0 2px 14px #000}#cinemaCaption span{font:10px Arial,sans-serif;letter-spacing:5px;color:#d4bf90}#cinemaCaption h2{font:30px Georgia,serif;color:#ede6d3;letter-spacing:1px;margin-top:14px}
+#touchControls{display:none!important}body.touch-playing #touchControls{display:flex!important}.touch-btn{border-color:#b8a77988;background:#0c171f99;font:11px Arial,sans-serif;width:55px;height:55px}.joystick-zone{width:120px;height:120px;background:#09121750;border-color:#c5b99144}.joystick-knob{background:#b5ad9470;border-color:#ddd5bd70}#fatalError{z-index:100;font:15px/1.8 Arial,sans-serif}
+@media(max-width:820px){#mainMenuOverlay{padding:28px 6vw;align-items:center}.title-banner{margin:8px 0 18px}.title-banner h1{font-size:42px}.title-banner p{font-size:8px;letter-spacing:2px}.mode-grid{grid-template-columns:repeat(3,1fr)}.mode-btn{padding:13px 8px}.mode-title{font-size:12px!important}.mode-desc{font-size:10px!important}.menu-card{padding:18px}.rules-list{font-size:10px}#hud{padding:12px}.objective-box{max-width:240px}.team-panel{display:none}.hud-top{flex-wrap:nowrap}.room-name{font-size:14px}.room-sub{font-size:9px}#compass{top:100px;font-size:9px}.hud-bottom{display:none}#stance{bottom:18px;right:100px;font-size:8px}#settingsButton{top:110px;right:15px}#lookHint{bottom:22px;font-size:8px}#interactPrompt{bottom:155px;font-size:10px;max-width:85vw}#toastBanner{top:145px;font-size:10px}#mapPanel{top:155px;right:12px}#cinemaCaption h2{font-size:22px}.setting{font-size:11px;gap:8px}.setting select{max-width:65%;font-size:10px}}
+
+</style>
+</head>
+<body>
+
+<div id="fppHUD" class="hidden">
+  <div id="compass">N</div><div id="crosshair"></div>
+  <div id="lookHint">Click the scene to look around · Esc opens settings</div>
+  <div id="danger"><span id="dangerFill"></span></div>
+  <div id="stance">STANDING · LIGHT ON</div>
+  <button id="settingsButton" onclick="togglePause()" aria-label="Open settings">Ⅱ</button>
+</div>
+<div id="pauseMenu" class="overlay hidden">
+  <section class="menu-card"><p class="eyebrow">DEVIL FORT / FIELD SETTINGS</p><h2>Take a breath.</h2>
+    <p id="pauseInfo">The fort is paused.</p>
+    <div class="setting"><label for="quality">Graphics</label><select id="quality" onchange="applyQuality(this.value)"><option value="high">High — shadows & dense foliage</option><option value="balanced" selected>Balanced — recommended</option><option value="low">Low — lighter rendering</option></select></div>
+    <div class="setting"><label for="fov">Field of view <output id="fovValue">78°</output></label><input id="fov" type="range" min="60" max="100" value="78" oninput="FPP.fov=+this.value;document.getElementById('fovValue').textContent=this.value+'°'"></div>
+    <div class="setting"><label for="sensitivity">Mouse sensitivity</label><input id="sensitivity" type="range" min="5" max="35" value="16" oninput="FPP.sensitivity=this.value/10000"></div>
+    <div class="setting"><label><input id="bob" type="checkbox" checked onchange="FPP.bob=this.checked"> Walking camera motion</label></div>
+    <div class="setting"><label><input id="ambient" type="checkbox" checked onchange="FPP.audio=this.checked;updateAmbient()"> Ambient wind & footsteps</label></div>
+    <p class="controls">WASD move · Mouse look · E interact · Shift sprint<br>C crouch · F flashlight · Tab map · G graphics · Esc settings<br>Touch: left stick moves, drag the scene to look.</p>
+    <div class="btn-row"><button class="btn btn-gold" onclick="togglePause(false);requestLook()">Resume exploration</button><button class="btn" onclick="location.reload()">Main menu</button></div>
+  </section>
+</div>
+<div id="mapPanel" class="hidden"><h3>FIELD MAP</h3><canvas id="mapCanvas" width="480" height="360"></canvas><p>Gold arches lead to the exit courtyard. You are the white arrow.<br>Tab / MAP to close. Exploration continues.</p></div>
+<div id="cinemaBars" class="hidden"><div></div><div></div></div>
+<div id="cinemaCaption" class="hidden"><span id="cinemaChapter"></span><h2 id="cinemaLine"></h2></div>
+<div id="transitionVeil"></div>
+<div id="fatalError" class="overlay hidden"><section class="menu-card"><h2>Unable to start 3D</h2><p id="fatalDetail"></p><button class="btn" onclick="location.reload()">Try again</button></section></div>
+
+  <!-- MAIN CANVAS -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 1. MAIN MENU OVERLAY -->
+  <div id="mainMenuOverlay" class="overlay">
+    <div class="title-banner">
+      <h1>DEVIL FORT</h1>
+      <p>THE LAST WATCH &nbsp; / &nbsp; FIRST PERSON EDITION</p>
+    </div>
+
+    <!-- Step 1: Select Player Count -->
+    <div id="menuStepMode" class="menu-card">
+      <h2>Enter the forgotten fort</h2>
+      <div class="mode-grid">
+        <button class="mode-btn" onclick="selectMode(1)">
+          <span class="mode-icon">🕯️</span>
+          <span class="mode-title">Single Player</span>
+          <span class="mode-desc">Brave the massive Devil Fort alone in pitch darkness.</span>
+        </button>
+        <button class="mode-btn" onclick="selectMode(2)">
+          <span class="mode-icon">👥</span>
+          <span class="mode-title">Double Player</span>
+          <span class="mode-desc">2 Players on their own devices. Host or Join via Room Code.</span>
+        </button>
+        <button class="mode-btn" onclick="selectMode(4)">
+          <span class="mode-icon">🛡️</span>
+          <span class="mode-title">Four Player</span>
+          <span class="mode-desc">4 Players Co-op Team Escape on separate devices.</span>
+        </button>
+      </div>
+
+      <ul class="rules-list">
+        <li><strong>Massive Fort &amp; Many Gates:</strong> Explore 8 gigantic dark rooms filled with 49 teleportation gates.</li>
+        <li><strong>Only 2 Gates to Main Gate:</strong> Only <strong>2 specific gates</strong> (in the <em>Ritual Sanctum</em> &amp; <em>Dark Garden</em>) teleport into the <strong>Main Gate Courtyard</strong>.</li>
+        <li><strong>Clue Board &amp; Garden Key:</strong> Read the <strong>Clue Board</strong> to discover where the <strong>Main Gate Key</strong> is hidden in the vast Dark Garden.</li>
+        <li><strong>3 Ghosts Per Room &amp; Shared Fate:</strong> Each room is haunted by 3 Ghosts. If <strong>any player is spotted</strong>, every player restarts from the beginning!</li>
+        <li><strong>Shared Victory &amp; Ghost Exodus:</strong> Once the Key is found, if <strong>any player exits the Main Gate</strong>, 24 spirits leave the fort in a 3D escape cinematic!</li>
+      </ul>
+    </div>
+
+    <!-- Step 2: Multiplayer Host or Join Selection -->
+    <div id="menuStepMultiChoice" class="menu-card hidden">
+      <h2 id="multiChoiceTitle">Multiplayer Setup</h2>
+      <div class="input-group">
+        <label for="playerNameInput">Your Hunter Name</label>
+        <input id="playerNameInput" type="text" maxlength="12" value="HUNTER" />
+      </div>
+      <div class="mode-grid" style="grid-template-columns: 1fr 1fr;">
+        <button class="mode-btn" onclick="openHostLobby()">
+          <span class="mode-icon">🏰</span>
+          <span class="mode-title">Host Game</span>
+          <span class="mode-desc">Create a Fort Room-Code for your team to connect.</span>
+        </button>
+        <button class="mode-btn" onclick="openJoinScreen()">
+          <span class="mode-icon">🔑</span>
+          <span class="mode-title">Join Game</span>
+          <span class="mode-desc">Enter a Host's Room-Code on your device to join.</span>
+        </button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="backToMainMenu()">← Back</button>
+      </div>
+    </div>
+
+    <!-- Step 3A: Host Game Lobby -->
+    <div id="menuStepHost" class="menu-card hidden">
+      <h2>Host Game Lobby</h2>
+      <div class="room-code-box">
+        <div class="code-label">Share This Room-Code With Your Team</div>
+        <div id="hostRoomCodeDisplay" class="code-value">------</div>
+      </div>
+      <p id="hostNetStatus" style="text-align:center; font-size:0.82rem; color:var(--emerald); margin-bottom:8px;">
+        Initializing Room Code across WebRTC &amp; Local Network...
+      </p>
+      <div id="hostSlotsContainer" class="player-slots"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="backToMainMenu()">Cancel</button>
+        <button class="btn btn-gold" onclick="hostStartWithBots()">Fill Empty Slots (AI) &amp; Start</button>
+        <button id="hostStartBtn" class="btn btn-primary" onclick="hostStartGame()">Start Escape Now</button>
+      </div>
+    </div>
+
+    <!-- Step 3B: Join Game Screen -->
+    <div id="menuStepJoin" class="menu-card hidden">
+      <h2>Join Team via Room-Code</h2>
+      <div class="input-group">
+        <label for="joinCodeInput">Enter 6-Character Room-Code</label>
+        <input id="joinCodeInput" type="text" maxlength="6" placeholder="E.G. 748291" />
+      </div>
+      <p id="joinNetStatus" style="text-align:center; font-size:0.85rem; color:var(--text-dim); min-height:20px;"></p>
+      <div id="joinSlotsContainer" class="player-slots hidden"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="backToMainMenu()">← Back</button>
+        <button id="joinConnectBtn" class="btn btn-primary" onclick="connectToHostRoom()">Connect to Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. IN-GAME HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-panel room-banner">
+        <div id="hudRoomName" class="room-name">Entrance Dungeon</div>
+        <div id="hudRoomSub" class="room-sub">3 Ghosts Active &bull; 6 Gates in Room</div>
+        <div id="hudAttemptCount" style="font-size:0.75rem; color:#ff758f; margin-top:2px;">Team Attempt #1</div>
+      </div>
+
+      <div class="hud-panel objective-box">
+        <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:1px; color:var(--gold);">Escape Objectives</div>
+        <div id="obj1" class="obj-item obj-active">📜 1. Read Clue Board (in Entrance or Dark Garden)</div>
+        <div id="obj2" class="obj-item">🗝️ 2. Find Main Gate Key in The Dark Garden</div>
+        <div id="obj3" class="obj-item">🚪 3. Enter 1 of the 2 Special Gates to Main Gate Courtyard &amp; Escape!</div>
+      </div>
+
+      <div class="hud-panel team-panel">
+        <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:1px; color:var(--gold);">Team Status (Unique Colors)</div>
+        <div id="hudTeamList"></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-panel" style="font-size:0.78rem; color:var(--text-dim); max-width:440px;">
+        <div><strong style="color:#fff;">Controls:</strong> <kbd>WASD</kbd>/<kbd>Arrows</kbd> Move &bull; <kbd>Mouse</kbd> Look &bull; <kbd>F</kbd> Flashlight &bull; <kbd>C</kbd> Crouch &bull; <kbd>E</kbd>/<kbd>Space</kbd> Enter Gate / Read Clue &bull; <kbd>Shift</kbd> Sprint</div>
+        <div id="hudClueReminder" style="color:var(--gold); margin-top:4px;">Clue Status: Unread — Find a Clue Board!</div>
+      </div>
+
+      <div class="hud-panel" style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+        <div style="font-size:0.75rem; color:var(--text-dim);">STAMINA</div>
+        <div style="width:150px; height:10px; background:#1a1424; border-radius:6px; overflow:hidden; border:1px solid rgba(255,255,255,0.2);">
+          <div id="staminaBar" style="width:100%; height:100%; background:linear-gradient(90deg, #00e5ff, #00ff88);"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACT BUTTON / PROMPT -->
+  <div id="interactPrompt" class="hidden" onclick="triggerInteract()">Press [E] to Interact</div>
+
+  <!-- CLUE BOARD MODAL -->
+  <div id="clueModal" class="hidden">
+    <h3>📜 Ancient Garden Clue Board</h3>
+    <div id="clueRiddleText" class="riddle-text"></div>
+    <div id="clueMetaText" class="clue-meta"></div>
+    <button class="btn btn-gold" onclick="closeClueModal()">Got It — Continue Escape</button>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBanner" class="hidden"></div>
+
+  <!-- CAUGHT BY GHOST FULLSCREEN ALERT -->
+  <div id="caughtBanner" class="hidden">
+    <h2>👁️ SPOTTED BY A GHOST!</h2>
+    <p id="caughtDetailText">A teammate was seen in the dark! The Devil Fort curse pulls ALL players back to the beginning!</p>
+  </div>
+
+  <!-- VICTORY SUMMARY OVERLAY (Shown after Realistic Ghost Exodus Animation) -->
+  <div id="victoryOverlay" class="overlay hidden">
+    <div class="menu-card" style="text-align:center;">
+      <h2 style="font-size:1.9rem; color:var(--emerald);">🌅 THE DEVIL FORT IS BROKEN!</h2>
+      <p style="color:#d8cfe6; margin-bottom:18px; line-height:1.6;">
+        Every ghost trapped within the Devil Fort has poured out through the gates and dissolved into the night sky. Your team survived the darkness!
+      </p>
+      <div id="victoryStats" style="background:rgba(0,0,0,0.5); padding:16px; border-radius:10px; margin-bottom:20px; text-align:left; font-size:0.95rem; line-height:1.8;"></div>
+      <div class="btn-row">
+        <button class="btn btn-gold" onclick="replayEndingCinematic()">🎬 Replay Escape Cinematic</button>
+        <button class="btn btn-primary" onclick="location.reload()">Return to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE TOUCH CONTROLS -->
+  <div id="touchControls">
+    <div id="joyMoveZone" class="joystick-zone">
+      <div id="joyMoveKnob" class="joystick-knob"></div>
+    </div>
+    <div class="touch-actions">
+      <button class="touch-btn" onclick="triggerInteract()">USE /<br>GATE</button>
+      <button id="touchSprintBtn" class="touch-btn" style="border-color:var(--cyan);">SPRINT</button>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. AUDIO SYNTHESIZER (Atmospheric Horror & Cinematic Sound Effects)
+     *************************************************************************/
+    const SoundFX = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      playGateTeleport() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.35);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      },
+      playKeyPickup() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.45);
+        });
+      },
+      playGhostScream() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(640, now);
+        osc1.frequency.exponentialRampToValueAtTime(140, now + 0.85);
+        osc2.frequency.setValueAtTime(675, now);
+        osc2.frequency.exponentialRampToValueAtTime(110, now + 0.85);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.9);
+        osc2.stop(now + 0.9);
+      },
+      playExodusChord() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [110, 164.81, 220, 277.18, 329.63].forEach((freq) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.linearRampToValueAtTime(freq * 1.04, now + 3.5);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.06, now + 0.6);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 4.5);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 4.5);
+        });
+      }
+    };
+
+    /*************************************************************************
+     * 2. UNIQUE PLAYER COLORS & CONSTANTS
+     *************************************************************************/
+    const PLAYER_COLORS = [
+      { name: 'Crimson Red', hex: '#ff3355', glow: 'rgba(255, 51, 85, 0.45)', light: 'rgba(255, 190, 185, 0.22)' },
+      { name: 'Soul Cyan',   hex: '#00e5ff', glow: 'rgba(0, 229, 255, 0.45)', light: 'rgba(180, 245, 255, 0.22)' },
+      { name: 'Emerald',     hex: '#00ff88', glow: 'rgba(0, 255, 136, 0.45)', light: 'rgba(185, 255, 215, 0.22)' },
+      { name: 'Royal Gold',  hex: '#ffbe0b', glow: 'rgba(255, 190, 11, 0.45)', light: 'rgba(255, 235, 175, 0.22)' }
+    ];
+
+    const GARDEN_LANDMARKS = [
+      {
+        id: 0,
+        name: 'The Weeping Gargoyle (Northwest Briar)',
+        x: 520,
+        y: 480,
+        riddle: '"Where stone wings weep beneath the Northwest thorns, the iron key sleeps in cold shadow."'
+      },
+      {
+        id: 1,
+        name: 'The Sunken Blood Fountain (Northeast Grove)',
+        x: 3250,
+        y: 520,
+        riddle: '"Seek the Northeast basin where crimson waters dried; upon its cracked rim the Devil’s Key hides."'
+      },
+      {
+        id: 2,
+        name: 'The Hollow Dead Oak (Central Blight)',
+        x: 1920,
+        y: 1450,
+        riddle: '"At the rotting heart of the Garden stands a lightning-split Oak; reach inside its hollow roots."'
+      },
+      {
+        id: 3,
+        name: 'The Shattered Greenhouse (Southwest Mist)',
+        x: 580,
+        y: 2280,
+        riddle: '"Among broken glass and withered nightshade in the Southwest corner glimmers the lock’s salvation."'
+      },
+      {
+        id: 4,
+        name: 'The Ivy Mausoleum (Southeast Crypt)',
+        x: 3260,
+        y: 2280,
+        riddle: '"By the Southeast tomb choked in black ivy vines, the Key awaits a brave hunter’s hand."'
+      }
+    ];
+
+    /*************************************************************************
+     * 3. MASSIVE DEVIL FORT WORLD DEFINITION (8 Large Dark Rooms, 49 Gates, 24 Ghosts)
+     *    - Every room is huge (3200x2400, Dark Garden is 3800x2800).
+     *    - Each room has 6 to 7 gates.
+     *    - ONLY TWO GATES in the entire fort lead to Room 7 (Main Gate Courtyard):
+     *      1) Gate #5 in Room 5 (Ritual Sanctum)
+     *      2) Gate #6 in Room 6 (The Dark Garden)
+     *************************************************************************/
+    let worldSeed = 1337;
+    let keyLandmarkIndex = 0;
+    let rooms = [];
+
+    function seededRandom() {
+      worldSeed = (worldSeed * 1664525 + 1013904223) % 4294967296;
+      return worldSeed / 4294967296;
+    }
+
+    function buildFortWorld(seedValue) {
+      worldSeed = seedValue || 1337;
+      keyLandmarkIndex = Math.floor(seededRandom() * GARDEN_LANDMARKS.length);
+
+      const roomConfigs = [
+        { id: 0, name: 'Entrance Dungeon',      sub: 'The Forsaken Foyer',       w: 3200, h: 2400, floor: '#0a0910', wall: '#231e30', accent: '#6c2238', gatesCount: 6 },
+        { id: 1, name: 'Blood Hall',            sub: 'Hall of Crimson Pillars',  w: 3200, h: 2400, floor: '#11070b', wall: '#381420', accent: '#9e1932', gatesCount: 6 },
+        { id: 2, name: 'Crypt of Shadows',      sub: 'Catacombs of the Damned',  w: 3200, h: 2400, floor: '#080b10', wall: '#1a2430', accent: '#2f5c78', gatesCount: 6 },
+        { id: 3, name: 'Cursed Library',        sub: 'Archive of Lost Souls',    w: 3200, h: 2400, floor: '#0e0a07', wall: '#2e2116', accent: '#8c5a2b', gatesCount: 6 },
+        { id: 4, name: 'Torture Chamber',       sub: 'The Iron Pit',             w: 3200, h: 2400, floor: '#090909', wall: '#242429', accent: '#6e6e7a', gatesCount: 6 },
+        { id: 5, name: 'Ritual Sanctum',        sub: 'Altar of the Devil',       w: 3200, h: 2400, floor: '#0f0612', wall: '#2d1238', accent: '#9d2ec4', gatesCount: 6 },
+        { id: 6, name: 'The Dark Garden',       sub: 'Massive Blighted Labyrinth', w: 3800, h: 2800, floor: '#050c07', wall: '#12291a', accent: '#1f6637', gatesCount: 7 },
+        { id: 7, name: 'Main Gate Courtyard',   sub: 'The Devil’s Bastion',      w: 3200, h: 2400, floor: '#0b0912', wall: '#292238', accent: '#d49b35', gatesCount: 6 }
+      ];
+
+      // Target rooms for normal gates (Rooms 0..6, never Room 7 except for the 2 special gates!)
+      const normalTargets = [0, 1, 2, 3, 4, 5, 6];
+
+      rooms = roomConfigs.map((cfg) => {
+        const obstacles = [];
+
+        // Generate interior walls/obstacles so each large room feels like a huge dark fortress wing
+        if (cfg.id === 6) {
+          // Dark Garden labyrinthine hedges & stone walls
+          const hedgeRects = [
+            { x: 900, y: 300, w: 140, h: 720 },
+            { x: 1500, y: 780, w: 820, h: 130 },
+            { x: 2650, y: 300, w: 140, h: 760 },
+            { x: 850, y: 1550, w: 680, h: 140 },
+            { x: 2280, y: 1550, w: 680, h: 140 },
+            { x: 1840, y: 1850, w: 140, h: 650 }
+          ];
+          hedgeRects.forEach(r => obstacles.push({ ...r, type: 'hedge' }));
+        } else {
+          // Fortress stone walls & crypt pillars
+          const cols = 4;
+          const rows = 3;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const px = 560 + c * 660 + (seededRandom() * 80 - 40);
+              const py = 500 + r * 620 + (seededRandom() * 80 - 40);
+              // Keep center spawn clear
+              if (Math.hypot(px - cfg.w / 2, py - cfg.h / 2) < 340) continue;
+              obstacles.push({
+                x: px - 85,
+                y: py - 85,
+                w: 170,
+                h: 170,
+                type: 'pillar'
+              });
+            }
+          }
+        }
+
+        // Place 6 to 7 Teleport Gates around the perimeter & inner alcoves of each huge room
+        const gatePositions = [
+          { x: 260,          y: 320,          label: 'NW Gate' },
+          { x: cfg.w / 2,    y: 220,          label: 'North Gate' },
+          { x: cfg.w - 260,  y: 320,          label: 'NE Gate' },
+          { x: 260,          y: cfg.h - 300,  label: 'SW Gate' },
+          { x: cfg.w / 2,    y: cfg.h - 220,  label: 'South Gate' },
+          { x: cfg.w - 260,  y: cfg.h - 300,  label: 'SE Gate' },
+          { x: cfg.w - 260,  y: cfg.h / 2,    label: 'East Arcane Gate' }
+        ];
+
+        // If Room 7 (Main Gate Courtyard), North center is reserved for THE MAIN EXIT GATE, so shift North Gate
+        if (cfg.id === 7) {
+          gatePositions[1] = { x: 260, y: cfg.h / 2, label: 'West Return Gate' };
+        }
+
+        const gates = [];
+        for (let g = 0; g < cfg.gatesCount; g++) {
+          const pos = gatePositions[g];
+          // Pick a deterministic target room from 0..6 (not self)
+          let targetRoom = normalTargets[(cfg.id * 3 + g * 2 + 1) % normalTargets.length];
+          if (targetRoom === cfg.id) {
+            targetRoom = (cfg.id + 1) % normalTargets.length;
+          }
+          let isToMainCourtyard = false;
+
+          // ONLY TWO GATES IN THE ENTIRE FORT ENTER THE MAIN GATE COURTYARD (Room 7):
+          // 1) Gate index 5 (SE Gate) in Room 5 (Ritual Sanctum)
+          // 2) Gate index 6 (East Arcane Gate) in Room 6 (The Dark Garden)
+          if ((cfg.id === 5 && g === 5) || (cfg.id === 6 && g === 6)) {
+            targetRoom = 7;
+            isToMainCourtyard = true;
+          }
+
+          gates.push({
+            id: g,
+            x: pos.x,
+            y: pos.y,
+            radius: 58,
+            label: pos.label,
+            targetRoomId: targetRoom,
+            isToMainCourtyard
+          });
+        }
+
+        // Spawn EXACTLY 3 GHOSTS per room with large patrol paths covering the huge room
+        const ghosts = [];
+        const patrolPresets = [
+          [
+            { x: 480, y: 480 },
+            { x: cfg.w - 480, y: 480 },
+            { x: cfg.w - 480, y: cfg.h / 2 },
+            { x: 480, y: cfg.h / 2 }
+          ],
+          [
+            { x: 480, y: cfg.h - 460 },
+            { x: cfg.w - 480, y: cfg.h - 460 },
+            { x: cfg.w / 2, y: cfg.h / 2 + 180 }
+          ],
+          [
+            { x: cfg.w / 2 - 550, y: 420 },
+            { x: cfg.w / 2 + 550, y: cfg.h - 420 },
+            { x: cfg.w / 2 - 550, y: cfg.h - 420 },
+            { x: cfg.w / 2 + 550, y: 420 }
+          ]
+        ];
+
+        for (let i = 0; i < 3; i++) {
+          const wp = patrolPresets[i];
+          ghosts.push({
+            id: i,
+            name: `Wraith ${cfg.id + 1}-${i + 1}`,
+            x: wp[0].x,
+            y: wp[0].y,
+            angle: 0,
+            speed: 148 + i * 14,
+            waypoints: wp,
+            wpIndex: 1,
+            visionRange: 340,
+            visionHalfAngle: 0.46, // ~52 deg cone
+            proximitySense: 78,
+            phase: seededRandom() * Math.PI * 2
+          });
+        }
+
+        // Clue Boards in Room 0 (Entrance Dungeon) and Room 6 (The Dark Garden)
+        let clueBoard = null;
+        if (cfg.id === 0) {
+          clueBoard = { x: cfg.w / 2, y: cfg.h / 2 - 260, label: 'Fort Clue Board' };
+        } else if (cfg.id === 6) {
+          clueBoard = { x: cfg.w / 2, y: cfg.h / 2 - 180, label: 'Garden Clue Board' };
+        }
+
+        // Main Exit Gate in Room 7 (Main Gate Courtyard)
+        let mainExitGate = null;
+        if (cfg.id === 7) {
+          mainExitGate = {
+            x: cfg.w / 2,
+            y: 150,
+            w: 280,
+            h: 90,
+            label: 'MAIN EXIT GATE OF THE DEVIL FORT'
+          };
+        }
+
+        return {
+          ...cfg,
+          obstacles,
+          gates,
+          ghosts,
+          clueBoard,
+          mainExitGate
+        };
+      });
+    }
+
+    /*************************************************************************
+     * 4. MULTIPLAYER & GAME STATE MANAGEMENT
+     *    Supports:
+     *    - Single Player (1P), Double Player (2P), Four Player (4P)
+     *    - WebRTC (PeerJS) for cross-device Room Codes + BroadcastChannel for same-device tabs
+     *************************************************************************/
+    let selectedMaxPlayers = 1;
+    let isMultiplayer = false;
+    let isHost = true;
+    let roomCode = '';
+    let myPlayerIndex = 0;
+    let myPlayerName = 'HUNTER 1';
+
+    let peer = null;
+    let hostConnections = []; // Host's list of PeerJS connections to clients
+    let clientConn = null;    // Client's PeerJS connection to host
+    let localChannel = null;  // BroadcastChannel fallback for instant multi-tab play
+
+    let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'CINEMATIC' | 'VICTORY'
+    let gameSeed = Math.floor(1000 + Math.random() * 9000);
+    let teamHasKey = false;
+    let keyCarrierName = '';
+    let clueReadByTeam = false;
+    let teamAttempts = 1;
+    let gatesUsedCount = 0;
+    let startTimeMs = 0;
+    let escapeDurationSec = 0;
+    let escapedByPlayerName = '';
+    let resetLockoutTimer = 0;
+
+    // Players array (1, 2, or 4 slots)
+    let players = [];
+
+    function initPlayersArray(count) {
+      players = [];
+      for (let i = 0; i < count; i++) {
+        players.push({
+          index: i,
+          name: i === 0 ? myPlayerName : `Waiting...`,
+          color: PLAYER_COLORS[i].hex,
+          colorName: PLAYER_COLORS[i].name,
+          glow: PLAYER_COLORS[i].glow,
+          light: PLAYER_COLORS[i].light,
+          connected: i === 0,
+          isBot: false,
+          roomId: 0,
+          x: 1600 + (i - 1.5) * 75,
+          y: 1200 + (i % 2) * 65,
+          angle: -Math.PI / 2,
+          stamina: 100,
+          sprinting: false
+        });
+      }
+    }
+
+    /* MENU NAVIGATION */
+    function selectMode(playerCount) {
+      SoundFX.init();
+      selectedMaxPlayers = playerCount;
+      if (playerCount === 1) {
+        isMultiplayer = false;
+        isHost = true;
+        myPlayerIndex = 0;
+        myPlayerName = 'SOLO HUNTER';
+        initPlayersArray(1);
+        startNewMatch(gameSeed);
+      } else {
+        isMultiplayer = true;
+        document.getElementById('menuStepMode').classList.add('hidden');
+        document.getElementById('menuStepMultiChoice').classList.remove('hidden');
+        document.getElementById('multiChoiceTitle').textContent =
+          `${playerCount}-Player Mode: Host or Join`;
+        document.getElementById('playerNameInput').value = `HUNTER ${Math.floor(10 + Math.random() * 89)}`;
+      }
+    }
+
+    function backToMainMenu() {
+      cleanupNetwork();
+      document.getElementById('menuStepMode').classList.remove('hidden');
+      document.getElementById('menuStepMultiChoice').classList.add('hidden');
+      document.getElementById('menuStepHost').classList.add('hidden');
+      document.getElementById('menuStepJoin').classList.add('hidden');
+    }
+
+    function cleanupNetwork() {
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+      if (localChannel) {
+        try { localChannel.close(); } catch (e) {}
+        localChannel = null;
+      }
+      hostConnections = [];
+      clientConn = null;
+    }
+
+    function openHostLobby() {
+      myPlayerName = cleanName(document.getElementById('playerNameInput').value || 'HOST');
+      isHost = true;
+      myPlayerIndex = 0;
+      roomCode = String(Math.floor(100000 + Math.random() * 900000));
+      gameSeed = Math.floor(1000 + Math.random() * 90000);
+
+      initPlayersArray(selectedMaxPlayers);
+      players[0].name = myPlayerName;
+      players[0].connected = true;
+
+      document.getElementById('menuStepMultiChoice').classList.add('hidden');
+      document.getElementById('menuStepHost').classList.remove('hidden');
+      document.getElementById('hostRoomCodeDisplay').textContent = roomCode;
+      renderLobbySlots('hostSlotsContainer');
+
+      // Setup BroadcastChannel for same-device tabs
+      setupBroadcastChannel(roomCode);
+
+      // Setup PeerJS for cross-device internet connections
+      const peerId = `DEVILFORT_ROOM_${roomCode}`;
+      const statusEl = document.getElementById('hostNetStatus');
+      if (typeof Peer !== 'undefined') {
+        try {
+          peer = new Peer(peerId);
+          peer.on('open', () => {
+            statusEl.textContent = `Room-Code ${roomCode} is LIVE! Other devices can join now.`;
+          });
+          peer.on('connection', (conn) => {
+            conn.on('data', (data) => handleNetworkMessage(data, conn));
+            conn.on('close', () => {
+              hostConnections = hostConnections.filter(c => c !== conn);
+            });
+            hostConnections.push(conn);
+          });
+          peer.on('error', () => {
+            statusEl.textContent = `Room-Code ${roomCode} available for same-browser tabs only; internet connection failed.`;
+          });
+        } catch (err) {
+          statusEl.textContent = `Room-Code ${roomCode} available for same-browser tabs only.`;
+        }
+      }
+    }
+
+    function openJoinScreen() {
+      myPlayerName = cleanName(document.getElementById('playerNameInput').value || 'HUNTER');
+      isHost = false;
+      document.getElementById('menuStepMultiChoice').classList.add('hidden');
+      document.getElementById('menuStepJoin').classList.remove('hidden');
+      document.getElementById('joinNetStatus').textContent = 'Enter the 6-digit Room-Code from the Host device.';
+      document.getElementById('joinSlotsContainer').classList.add('hidden');
+    }
+
+    function connectToHostRoom() {
+      const codeInput = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (!/^\d{6}$/.test(codeInput)) {
+        document.getElementById('joinNetStatus').textContent = 'Please enter a valid 6-digit Room-Code.';
+        return;
+      }
+      roomCode = codeInput;
+      const statusEl = document.getElementById('joinNetStatus');
+      statusEl.textContent = `Connecting to Room ${roomCode}...`;
+
+      // 1. Connect via BroadcastChannel (instant if on same device / browser)
+      setupBroadcastChannel(roomCode);
+      sendNetMessage({ type: 'JOIN_REQ', name: myPlayerName });
+
+      // 2. Connect via PeerJS (cross-device over internet)
+      if (typeof Peer !== 'undefined') {
+        try {
+          peer = new Peer();
+          peer.on('open', () => {
+            const conn = peer.connect(`DEVILFORT_ROOM_${roomCode}`);
+            clientConn = conn;
+            conn.on('open', () => {
+              conn.send({ type: 'JOIN_REQ', name: myPlayerName });
+            });
+            conn.on('data', (data) => handleNetworkMessage(data, conn));
+          });
+        } catch (e) {}
+      }
+    }
+
+    function setupBroadcastChannel(code) {
+      if ('BroadcastChannel' in window) {
+        if (localChannel) localChannel.close();
+        localChannel = new BroadcastChannel(`DEVILFORT_BC_${code}`);
+        localChannel.onmessage = (ev) => handleNetworkMessage(ev.data, null);
+      }
+    }
+
+    function sendNetMessage(msg) {
+      if (localChannel) {
+        try { localChannel.postMessage(msg); } catch (e) {}
+      }
+      if (isHost) {
+        hostConnections.forEach(conn => {
+          if (conn && conn.open) {
+            try { conn.send(msg); } catch (e) {}
+          }
+        });
+      } else if (clientConn && clientConn.open) {
+        try { clientConn.send(msg); } catch (e) {}
+      }
+    }
+
+    function handleNetworkMessage(msg, sourceConn) {
+      if (!msg || !msg.type) return;
+      if (msg.name) msg.name = cleanName(msg.name);
+      if (msg.by) msg.by = cleanName(msg.by);
+
+      if (isHost) {
+        if (msg.type === 'JOIN_REQ') {
+          let slotIdx = players.findIndex((p,i) => i > 0 && p.connected && p.name === msg.name);
+          if (slotIdx === -1) slotIdx = players.findIndex(p => !p.connected);
+          if (slotIdx === -1) {
+            slotIdx = players.findIndex(p => p.name === msg.name);
+          }
+          if (slotIdx !== -1) {
+            players[slotIdx].connected = true;
+            players[slotIdx].isBot = false;
+            players[slotIdx].name = msg.name || `HUNTER ${slotIdx + 1}`;
+            renderLobbySlots('hostSlotsContainer');
+
+            const lobbyState = {
+              type: 'LOBBY_UPDATE',
+              maxPlayers: selectedMaxPlayers,
+              assignedName: players[slotIdx].name,
+              assignedIndex: slotIdx,
+              players: players,
+              seed: gameSeed
+            };
+            sendNetMessage(lobbyState);
+            if (sourceConn && sourceConn.open) sourceConn.send(lobbyState);
+          }
+        } else if (msg.type === 'PLAYER_MOVE') {
+          const p = players[msg.index];
+          if (p && msg.index !== myPlayerIndex) {
+            p.x = msg.x;
+            p.y = msg.y;
+            p.angle = msg.angle;
+            p.roomId = msg.roomId;
+            sendNetMessage(msg);
+          }
+        } else if (msg.type === 'CLUE_READ') {
+          clueReadByTeam = true;
+          updateObjectiveHUD();
+          showToast(`📜 ${msg.by} read the Clue Board!`);
+          sendNetMessage(msg);
+        } else if (msg.type === 'KEY_FOUND') {
+          if (!teamHasKey) {
+            teamHasKey = true;
+            keyCarrierName = msg.by;
+            SoundFX.playKeyPickup();
+            updateObjectiveHUD();
+            showToast(`🗝️ ${msg.by} found the MAIN GATE KEY in the Dark Garden!`);
+            sendNetMessage(msg);
+          }
+        } else if (msg.type === 'PLAYER_CAUGHT') {
+          triggerTeamReset(msg.by, msg.roomName, false);
+          sendNetMessage(msg);
+        } else if (msg.type === 'GAME_WON') {
+          triggerRealisticExitCinematic(msg.by, false);
+          sendNetMessage(msg);
+        }
+      } else {
+        // CLIENT HANDLERS
+        if (msg.type === 'LOBBY_UPDATE') {
+          selectedMaxPlayers = msg.maxPlayers;
+          players = msg.players.map((p,i) => ({...p,index:i,name:cleanName(p.name),color:PLAYER_COLORS[i].hex,colorName:PLAYER_COLORS[i].name}));
+          gameSeed = msg.seed;
+          if (msg.assignedName === myPlayerName && myPlayerIndex === 0) {
+            myPlayerIndex = msg.assignedIndex;
+          }
+          document.getElementById('joinNetStatus').textContent =
+            `Connected as ${PLAYER_COLORS[myPlayerIndex].name}! Waiting for Host to start...`;
+          document.getElementById('joinSlotsContainer').classList.remove('hidden');
+          renderLobbySlots('joinSlotsContainer');
+        } else if (msg.type === 'START_MATCH') {
+          players = msg.players.map((p,i) => ({...p,index:i,name:cleanName(p.name),color:PLAYER_COLORS[i].hex,colorName:PLAYER_COLORS[i].name}));
+          gameSeed = msg.seed;
+          startNewMatch(gameSeed);
+        } else if (msg.type === 'PLAYER_MOVE') {
+          if (msg.index !== myPlayerIndex && players[msg.index]) {
+            players[msg.index].x = msg.x;
+            players[msg.index].y = msg.y;
+            players[msg.index].angle = msg.angle;
+            players[msg.index].roomId = msg.roomId;
+          }
+        } else if (msg.type === 'BOT_SYNC') {
+          msg.bots.forEach(b => {
+            if (players[b.index] && b.index !== myPlayerIndex) {
+              players[b.index].x = b.x;
+              players[b.index].y = b.y;
+              players[b.index].angle = b.angle;
+              players[b.index].roomId = b.roomId;
+            }
+          });
+        } else if (msg.type === 'CLUE_READ') {
+          clueReadByTeam = true;
+          updateObjectiveHUD();
+          showToast(`📜 ${msg.by} read the Clue Board!`);
+        } else if (msg.type === 'KEY_FOUND') {
+          teamHasKey = true;
+          keyCarrierName = msg.by;
+          SoundFX.playKeyPickup();
+          updateObjectiveHUD();
+          showToast(`🗝️ ${msg.by} found the MAIN GATE KEY!`);
+        } else if (msg.type === 'PLAYER_CAUGHT') {
+          triggerTeamReset(msg.by, msg.roomName, false);
+        } else if (msg.type === 'GAME_WON') {
+          triggerRealisticExitCinematic(msg.by, false);
+        }
+      }
+    }
+
+    function renderLobbySlots(containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      players.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'slot-item';
+        div.innerHTML = `
+          <div class="slot-dot" style="background:${p.color}; box-shadow:0 0 10px ${p.color};"></div>
+          <div class="slot-info">
+            <span class="slot-name">P${idx + 1}: ${p.connected ? p.name : 'Waiting for Device...'}</span>
+            <span class="slot-status">${p.colorName} ${idx === myPlayerIndex ? '(YOU)' : ''}</span>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function hostStartWithBots() {
+      players.forEach((p, idx) => {
+        if (!p.connected) {
+          p.connected = true;
+          p.isBot = true;
+          p.name = `ALLY BOT ${idx + 1}`;
+        }
+      });
+      hostStartGame();
+    }
+
+    function hostStartGame() {
+      players.forEach((p, idx) => {
+        if (!p.connected) {
+          p.connected = true;
+          p.isBot = true;
+          p.name = `ALLY BOT ${idx + 1}`;
+        }
+      });
+      sendNetMessage({
+        type: 'START_MATCH',
+        players: players,
+        seed: gameSeed
+      });
+      startNewMatch(gameSeed);
+    }
+
+    /*************************************************************************
+     * 5. CORE GAMEPLAY INITIALIZATION, RESET & SHARED FATE LOGIC
+     *************************************************************************/
+    function startNewMatch(seed) {
+      buildFortWorld(seed);
+      teamHasKey = false;
+      keyCarrierName = '';
+      clueReadByTeam = false;
+      teamAttempts = 1;
+      gatesUsedCount = 0;
+      startTimeMs = performance.now();
+
+      resetAllPlayersToStart();
+      resetLockoutTimer = 3;
+
+      document.getElementById('mainMenuOverlay').classList.add('hidden');
+      document.getElementById('victoryOverlay').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+
+      gameState = 'PLAYING';
+      FPP.paused = false; FPP.roomId = -1;
+      document.getElementById('fppHUD').classList.remove('hidden');
+      requestLook();
+      updateObjectiveHUD();
+      updateRoomHUD();
+      showToast(`🕯️ Entered the Devil Fort! Read the Clue Board & evade the 3 Ghosts in every room!`);
+    }
+
+    function resetAllPlayersToStart() {
+      const startRoom = rooms[0];
+      rooms.forEach(r => r.ghosts.forEach(g => { g.exposure = {}; }));
+      if (typeof FPP !== 'undefined') { FPP.pitch = 0; FPP.transition = 1; }
+      players.forEach((p, idx) => {
+        p.roomId = 0;
+        p.x = startRoom.w / 2 + (idx - (players.length - 1) / 2) * 80;
+        p.y = startRoom.h / 2 + 60;
+        p.angle = -Math.PI / 2;
+        p.stamina = 100;
+        p.botTargetX = null;
+        p.botTargetY = null;
+        p.botGateCooldown = 0;
+      });
+      teamHasKey = false;
+      keyCarrierName = '';
+      updateObjectiveHUD();
+      updateRoomHUD();
+    }
+
+    function triggerTeamReset(caughtPlayerName, roomName, broadcast = true) {
+      if (resetLockoutTimer > 0 || gameState !== 'PLAYING') return;
+      resetLockoutTimer = 2.8;
+      teamAttempts++;
+      SoundFX.playGhostScream();
+
+      const banner = document.getElementById('caughtBanner');
+      const detail = document.getElementById('caughtDetailText');
+      detail.textContent = `${caughtPlayerName} was seen by a Ghost in ${roomName}! All players are reset to the beginning (Attempt #${teamAttempts})!`;
+      banner.classList.remove('hidden');
+
+      if (broadcast && isMultiplayer) {
+        sendNetMessage({
+          type: 'PLAYER_CAUGHT',
+          by: caughtPlayerName,
+          roomName: roomName
+        });
+      }
+
+      resetAllPlayersToStart();
+      document.getElementById('hudAttemptCount').textContent = `Team Attempt #${teamAttempts}`;
+
+      setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2500);
+    }
+
+    /*************************************************************************
+     * 6. INPUT & INTERACTION SYSTEM (Keyboard, Mouse & Touch Joysticks)
+     *************************************************************************/
+    const keys = {};
+    let mouseX = window.innerWidth / 2;
+    let mouseY = window.innerHeight / 2;
+    let mouseMovedRecently = false;
+    let nearbyInteractable = null;
+
+    // Touch Joystick state
+    let joyActive = false;
+    let joyDX = 0;
+    let joyDY = 0;
+    let touchSprint = false;
+
+    window.addEventListener('keydown', (e) => {
+      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.repeat && (e.code === 'KeyE' || e.code === 'Space')) return;
+      keys[e.code] = true;
+      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
+      if ((e.code === 'KeyE' || e.code === 'Space') && gameState === 'PLAYING') {
+        if (!document.getElementById('clueModal').classList.contains('hidden')) {
+          closeClueModal();
+        } else {
+          triggerInteract();
+        }
+      }
+
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      mouseMovedRecently = true;
+    });
+
+    // Setup Mobile Touch Joystick
+    const joyZone = document.getElementById('joyMoveZone');
+    const joyKnob = document.getElementById('joyMoveKnob');
+    const sprintBtn = document.getElementById('touchSprintBtn');
+
+    if (joyZone) {
+      const handleTouch = (e) => {
+        e.preventDefault();
+        const touch = e.targetTouches[0];
+        if (!touch) return;
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = touch.clientX - cx;
+        let dy = touch.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        const maxR = 42;
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyDX = dx / maxR;
+        joyDY = dy / maxR;
+        joyActive = true;
+        mouseMovedRecently = false;
+      };
+      joyZone.addEventListener('touchstart', handleTouch, { passive: false });
+      joyZone.addEventListener('touchmove', handleTouch, { passive: false });
+      joyZone.addEventListener('touchend', () => {
+        joyActive = false;
+        joyDX = 0;
+        joyDY = 0;
+        joyKnob.style.transform = `translate(0px, 0px)`;
+      });
+    }
+
+    if (sprintBtn) {
+      sprintBtn.addEventListener('touchstart', (e) => { e.preventDefault(); touchSprint = true; });
+      sprintBtn.addEventListener('touchend', (e) => { e.preventDefault(); touchSprint = false; });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    function openClueModal() {
+      releaseLook();
+      const landmark = GARDEN_LANDMARKS[keyLandmarkIndex];
+      document.getElementById('clueRiddleText').textContent = landmark.riddle;
+      document.getElementById('clueMetaText').innerHTML =
+        `<strong>Garden Key Location:</strong> ${landmark.name}<br>` +
+        `<strong>Main Gate Secret:</strong> Out of all 49 gates in the Devil Fort, only the <strong>SE Gate in the Ritual Sanctum</strong> and the <strong>East Arcane Gate in The Dark Garden</strong> teleport into the <strong>Main Gate Courtyard</strong>!`;
+      document.getElementById('clueModal').classList.remove('hidden');
+
+      if (!clueReadByTeam) {
+        clueReadByTeam = true;
+        updateObjectiveHUD();
+        if (isMultiplayer) {
+          sendNetMessage({ type: 'CLUE_READ', by: players[myPlayerIndex].name });
+        }
+      }
+    }
+
+    function closeClueModal() {
+      document.getElementById('clueModal').classList.add('hidden');
+    }
+
+    function triggerInteract() {
+      if (gameState !== 'PLAYING' || FPP.paused || resetLockoutTimer > 0 || !nearbyInteractable) return;
+      const me = players[myPlayerIndex];
+
+      if (nearbyInteractable.type === 'CLUE_BOARD') {
+        openClueModal();
+      } else if (nearbyInteractable.type === 'GATE') {
+        const gate = nearbyInteractable.gate;
+        const targetRoom = rooms[gate.targetRoomId];
+        SoundFX.playGateTeleport();
+        gatesUsedCount++;
+        FPP.transition = 1;
+        me.roomId = targetRoom.id;
+        // Spawn near center of destination room
+        me.x = targetRoom.w / 2 + (Math.random() * 120 - 60);
+        me.y = targetRoom.h / 2 + (Math.random() * 120 - 60);
+        updateRoomHUD();
+        showToast(`🌀 Teleported through ${gate.label} → ${targetRoom.name}`);
+      } else if (nearbyInteractable.type === 'MAIN_EXIT') {
+        if (!teamHasKey) {
+          showToast(`🔒 LOCKED! You must find the Main Gate Key in The Dark Garden first!`);
+        } else {
+          if (isMultiplayer) {
+            sendNetMessage({ type: 'GAME_WON', by: me.name });
+          }
+          triggerRealisticExitCinematic(me.name, true);
+        }
+      }
+    }
+
+    function updateObjectiveHUD() {
+      const o1 = document.getElementById('obj1');
+      const o2 = document.getElementById('obj2');
+      const o3 = document.getElementById('obj3');
+      const reminder = document.getElementById('hudClueReminder');
+      const landmark = GARDEN_LANDMARKS[keyLandmarkIndex];
+
+      o1.className = 'obj-item ' + (clueReadByTeam ? 'obj-done' : 'obj-active');
+      o2.className = 'obj-item ' + (teamHasKey ? 'obj-done' : (clueReadByTeam ? 'obj-active' : ''));
+      o3.className = 'obj-item ' + (teamHasKey ? 'obj-active' : '');
+
+      if (teamHasKey) {
+        reminder.textContent = `🗝️ KEY ACQUIRED (by ${keyCarrierName})! Take the Ritual Sanctum SE Gate or Garden East Gate to the Main Gate!`;
+        reminder.style.color = '#00ff88';
+      } else if (clueReadByTeam) {
+        reminder.textContent = `📜 Clue Active: Key is at "${landmark.name}" in The Dark Garden!`;
+        reminder.style.color = '#f5c242';
+      } else {
+        reminder.textContent = `📜 Clue Status: Unread — Inspect a Clue Board in the Entrance or Dark Garden!`;
+        reminder.style.color = '#f5c242';
+      }
+    }
+
+    function updateRoomHUD() {
+      const me = players[myPlayerIndex];
+      if (!me) return;
+      const r = rooms[me.roomId];
+      document.getElementById('hudRoomName').textContent = `${r.name}`;
+      document.getElementById('hudRoomSub').textContent =
+        `${r.sub} • 3 Ghosts Hunting • ${r.gates.length} Teleport Gates`;
+    }
+
+    /*************************************************************************
+     * 7. UPDATE LOOP (Player Physics, Ghost AI Vision, Co-op Bots & Sync)
+     *************************************************************************/
+    let netSyncAccum = 0;
+
+    function updateGame(dt) {
+      if (resetLockoutTimer > 0) {
+        resetLockoutTimer = Math.max(0, resetLockoutTimer - dt);
+      }
+
+      const me = players[myPlayerIndex];
+      if (!me) return;
+      const curRoom = rooms[me.roomId];
+
+      // 1. Local Player Movement
+      let moveX = 0;
+      let moveY = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      if (joyActive) {
+        moveX = joyDX;
+        moveY = joyDY;
+      }
+
+      if (FPP.paused || !document.getElementById('clueModal').classList.contains('hidden') || resetLockoutTimer > 0) { moveX = 0; moveY = 0; }
+      const strafe = moveX, forward = -moveY;
+      moveX = Math.cos(me.angle) * forward - Math.sin(me.angle) * strafe;
+      moveY = Math.sin(me.angle) * forward + Math.cos(me.angle) * strafe;
+      const mag = Math.hypot(moveX, moveY);
+      if (mag > 1) {
+        moveX /= mag;
+        moveY /= mag;
+      }
+
+      const wantsSprint = keys['ShiftLeft'] || keys['ShiftRight'] || touchSprint;
+      if (wantsSprint && mag > 0.1 && me.stamina > 5) {
+        me.sprinting = true;
+        me.stamina = Math.max(0, me.stamina - 28 * dt);
+      } else {
+        me.sprinting = false;
+        me.stamina = Math.min(100, me.stamina + 18 * dt);
+      }
+      document.getElementById('staminaBar').style.width = `${me.stamina}%`;
+
+      const speed = keys.KeyC ? 120 : (me.sprinting ? 330 : 215);
+      FPP.moving = mag > 0.1;
+      const nextX = me.x + moveX * speed * dt;
+      const nextY = me.y + moveY * speed * dt;
+
+      // Resolve collisions with room bounds and obstacles
+      const radius = 20;
+      if (!collidesWithRoom(nextX, me.y, radius, curRoom)) me.x = nextX;
+      if (!collidesWithRoom(me.x, nextY, radius, curRoom)) me.y = nextY;
+
+      // 2. Check Key Pickup in The Dark Garden (Room 6)
+      if (me.roomId === 6 && !teamHasKey) {
+        const keySpot = GARDEN_LANDMARKS[keyLandmarkIndex];
+        if (Math.hypot(me.x - keySpot.x, me.y - keySpot.y) < 62) {
+          teamHasKey = true;
+          keyCarrierName = me.name;
+          SoundFX.playKeyPickup();
+          updateObjectiveHUD();
+          showToast(`🗝️ YOU FOUND THE MAIN GATE KEY at ${keySpot.name}!`);
+          if (isMultiplayer) {
+            sendNetMessage({ type: 'KEY_FOUND', by: me.name });
+          }
+        }
+      }
+
+      // 3. Check Nearby Interactables (Gates, Clue Board, Main Exit Gate)
+      nearbyInteractable = null;
+      if (curRoom.clueBoard && Math.hypot(me.x - curRoom.clueBoard.x, me.y - curRoom.clueBoard.y) < 85) {
+        nearbyInteractable = {
+          type: 'CLUE_BOARD',
+          prompt: 'Press [E] to Read Clue Board'
+        };
+      }
+      for (const gate of curRoom.gates) {
+        if (Math.hypot(me.x - gate.x, me.y - gate.y) < gate.radius + 24) {
+          nearbyInteractable = {
+            type: 'GATE',
+            gate,
+            prompt: `Press [E] to Enter ${gate.label}`
+          };
+          break;
+        }
+      }
+      if (curRoom.mainExitGate) {
+        const mg = curRoom.mainExitGate;
+        if (Math.abs(me.x - mg.x) < mg.w / 2 + 30 && Math.abs(me.y - mg.y) < mg.h / 2 + 50) {
+          nearbyInteractable = {
+            type: 'MAIN_EXIT',
+            prompt: teamHasKey
+              ? '🔓 Press [E] to UNLOCK MAIN GATE & ESCAPE!'
+              : '🔒 Main Gate Locked (Requires Key from The Dark Garden)'
+          };
+        }
+      }
+
+      const promptEl = document.getElementById('interactPrompt');
+      if (nearbyInteractable) {
+        promptEl.textContent = nearbyInteractable.prompt;
+        promptEl.classList.remove('hidden');
+      } else {
+        promptEl.classList.add('hidden');
+      }
+
+      // 4. Update Co-op AI Bots (if Host filled empty slots with AI bots)
+      if (isHost) {
+        updateCoopBots(dt);
+      }
+
+      // 5. Update All 3 Ghosts in Every Room & Check Vision Detection
+      rooms.forEach((room) => {
+        room.ghosts.forEach((g) => {
+          g.phase += dt * 4;
+          const targetWP = g.waypoints[g.wpIndex];
+          const dx = targetWP.x - g.x;
+          const dy = targetWP.y - g.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist < 20) {
+            g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
+          } else {
+            const desiredAngle = Math.atan2(dy, dx);
+            let diff = desiredAngle - g.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            g.angle += diff * Math.min(1, dt * 5);
+            g.x += (dx / dist) * g.speed * dt;
+            g.y += (dy / dist) * g.speed * dt;
+          }
+
+          // Check if this ghost spots our local player (or AI bot if host)
+          if (resetLockoutTimer <= 0) {
+            players.forEach((p) => {
+              const shouldCheck = (p.index === myPlayerIndex) || (isHost && p.isBot);
+              if (!shouldCheck || p.roomId !== room.id) return;
+
+              const seen = canGhostSeePlayer(g, p, room);
+              const exposure = g.exposure || (g.exposure = {});
+              exposure[p.index] = Math.max(0, Math.min(1, (exposure[p.index] || 0) + (seen ? dt * 1.15 : -dt * 1.8)));
+              if (exposure[p.index] >= 1) triggerTeamReset(p.name, room.name, true);
+            });
+          }
+        });
+      });
+
+      // 6. Network Position Sync & Team Status Panel
+      netSyncAccum += dt;
+      if (isMultiplayer && netSyncAccum >= 0.05) {
+        netSyncAccum = 0;
+        sendNetMessage({
+          type: 'PLAYER_MOVE',
+          index: myPlayerIndex,
+          x: Math.round(me.x),
+          y: Math.round(me.y),
+          angle: Number(me.angle.toFixed(2)),
+          roomId: me.roomId
+        });
+
+        if (isHost) {
+          const bots = players.filter(p => p.isBot).map(b => ({
+            index: b.index,
+            x: Math.round(b.x),
+            y: Math.round(b.y),
+            angle: Number(b.angle.toFixed(2)),
+            roomId: b.roomId
+          }));
+          if (bots.length > 0) {
+            sendNetMessage({ type: 'BOT_SYNC', bots });
+          }
+        }
+      }
+
+      renderTeamHUD();
+    }
+
+    function updateCoopBots(dt) {
+      players.forEach((bot) => {
+        if (!bot.isBot) return;
+        const r = rooms[bot.roomId];
+        bot.botGateCooldown = Math.max(0, (bot.botGateCooldown || 0) - dt);
+
+        if (!bot.botTargetX || Math.hypot(bot.x - bot.botTargetX, bot.y - bot.botTargetY) < 60) {
+          bot.botTargetX = 360 + Math.random() * (r.w - 720);
+          bot.botTargetY = 360 + Math.random() * (r.h - 720);
+        }
+
+        let steerX = bot.botTargetX - bot.x;
+        let steerY = bot.botTargetY - bot.y;
+        const len = Math.hypot(steerX, steerY) || 1;
+        steerX /= len;
+        steerY /= len;
+
+        r.ghosts.forEach((g) => {
+          const gd = Math.max(1, Math.hypot(bot.x - g.x, bot.y - g.y));
+          if (gd < 420) {
+            steerX += ((bot.x - g.x) / gd) * 2.6;
+            steerY += ((bot.y - g.y) / gd) * 2.6;
+          }
+        });
+
+        const sLen = Math.hypot(steerX, steerY) || 1;
+        steerX /= sLen;
+        steerY /= sLen;
+
+        const nx = bot.x + steerX * 190 * dt;
+        const ny = bot.y + steerY * 190 * dt;
+        if (!collidesWithRoom(nx, bot.y, 20, r)) bot.x = nx;
+        if (!collidesWithRoom(bot.x, ny, 20, r)) bot.y = ny;
+        bot.angle = Math.atan2(steerY, steerX);
+      });
+    }
+
+    function collidesWithRoom(x, y, radius, room) {
+      if (x - radius < 90 || x + radius > room.w - 90 || y - radius < 90 || y + radius > room.h - 90) {
+        return true;
+      }
+      for (const obs of room.obstacles) {
+        if (
+          x + radius > obs.x &&
+          x - radius < obs.x + obs.w &&
+          y + radius > obs.y &&
+          y - radius < obs.y + obs.h
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function canGhostSeePlayer(ghost, player, room) {
+      const dx = player.x - ghost.x;
+      const dy = player.y - ghost.y;
+      const dist = Math.hypot(dx, dy);
+
+      const close = dist < ghost.proximitySense;
+      if (dist > ghost.visionRange) return false;
+
+      const angleToPlayer = Math.atan2(dy, dx);
+      let diff = angleToPlayer - ghost.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+
+      if (!close && Math.abs(diff) > ghost.visionHalfAngle) return false;
+
+      // Raycast check against room obstacles so pillars/hedges block ghost vision
+      const steps = Math.ceil(dist / 25);
+      for (let i = 1; i < steps; i++) {
+        const rx = ghost.x + (dx * i) / steps;
+        const ry = ghost.y + (dy * i) / steps;
+        for (const obs of room.obstacles) {
+          if (rx >= obs.x && rx <= obs.x + obs.w && ry >= obs.y && ry <= obs.y + obs.h) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function renderTeamHUD() {
+      const container = document.getElementById('hudTeamList');
+      let html = '';
+      players.forEach((p, idx) => {
+        const rName = rooms[p.roomId] ? rooms[p.roomId].name : 'Unknown';
+        html += `
+          <div class="team-row">
+            <span class="team-player-tag" style="color:${p.color};">
+              ● ${p.name}${idx === myPlayerIndex ? ' (YOU)' : ''}${p._speak ? ' 🎙️' : ''}
+            </span>
+            <span class="team-room-tag">${rName}</span>
+          </div>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    /*************************************************************************
+     * GLOBAL VOICE CHAT — WebRTC mesh over PeerJS media calls.
+     * Everyone in a room auto-links (silent until a player turns their mic on),
+     * so there is no re-negotiation when mics toggle. Mic = [M], push-to-talk = hold [V].
+     *************************************************************************/
+    const VC = { calls: {}, map: {}, audios: {}, ana: {}, mic: null, on: false, ptt: false, talk: false, deaf: false, ctx: null, dest: null, bound: null };
+
+    function vcCtx() {
+      if (!VC.ctx) { VC.ctx = new (window.AudioContext || window.webkitAudioContext)(); VC.dest = VC.ctx.createMediaStreamDestination(); }
+      if (VC.ctx.state === 'suspended') VC.ctx.resume();
+      return VC.ctx;
+    }
+    function vcOut() { return VC.mic || (vcCtx(), VC.dest.stream); }
+
+    function vcAttach(call) {
+      const id = call.peer;
+      if (VC.calls[id] && VC.calls[id] !== call) { try { VC.calls[id].close(); } catch (e) {} }
+      VC.calls[id] = call;
+      const drop = () => { if (VC.calls[id] === call) { delete VC.calls[id]; vcStop(id); } };
+      call.on('stream', (st) => vcPlay(id, st));
+      call.on('close', drop);
+      call.on('error', drop);
+    }
+    function vcBind() {
+      if (!peer || VC.bound === peer) return;
+      VC.bound = peer;
+      peer.on('call', (call) => { call.answer(vcOut()); vcAttach(call); });
+    }
+    function vcSync() {
+      if (!peer || !peer.id || !peer.open) return;
+      for (const pid in VC.map) {
+        if (pid === peer.id || VC.calls[pid]) continue;
+        if (peer.id < pid) { vcCtx(); const call = peer.call(pid, vcOut()); if (call) vcAttach(call); }
+      }
+    }
+    function vcMeter(key, st) {
+      try {
+        const c = vcCtx(), an = c.createAnalyser(); an.fftSize = 256;
+        c.createMediaStreamSource(st).connect(an);
+        VC.ana[key] = { an, buf: new Uint8Array(an.fftSize) };
+      } catch (e) {}
+    }
+    function vcPlay(id, st) {
+      let a = VC.audios[id];
+      if (!a) { a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a); VC.audios[id] = a; }
+      a.srcObject = st; a.muted = VC.deaf; a.play().catch(() => {});
+      vcMeter(id, st);
+    }
+    function vcStop(id) {
+      const a = VC.audios[id];
+      if (a) { a.srcObject = null; a.remove(); delete VC.audios[id]; }
+      delete VC.ana[id];
+    }
+
+    async function vcToggleMic() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast('🎙️ Mic needs HTTPS (or localhost)'); return; }
+      if (!VC.mic) {
+        try { VC.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        catch (e) { showToast('🎙️ Mic permission denied'); return; }
+        const tr = VC.mic.getAudioTracks()[0];
+        Object.values(VC.calls).forEach((c) => {
+          const s = c.peerConnection && c.peerConnection.getSenders().find((x) => x.track && x.track.kind === 'audio');
+          if (s) s.replaceTrack(tr).catch(() => {});
+        });
+        vcMeter('me', VC.mic); VC.on = true;
+      } else VC.on = !VC.on;
+      vcApply();
+    }
+    function vcApply() {
+      const t = VC.mic && VC.mic.getAudioTracks()[0];
+      if (t) t.enabled = VC.on && (!VC.ptt || VC.talk);
+      const m = document.getElementById('vcMic'); if (!m) return;
+      m.textContent = VC.on ? (VC.ptt ? '🎙️ PTT [V]' : '🎙️ MIC ON') : '🎙️ MIC OFF';
+      m.classList.toggle('on', VC.on);
+      document.getElementById('vcPtt').textContent = 'PTT ' + (VC.ptt ? 'ON' : 'OFF');
+      document.getElementById('vcSpk').textContent = VC.deaf ? '🔇' : '🔊';
+    }
+
+    (function vcUI() {
+      const d = document.createElement('div'); d.id = 'voicePanel'; d.className = 'hidden';
+      d.innerHTML = '<button id="vcMic" tabindex="-1"></button><button id="vcPtt" tabindex="-1"></button><button id="vcSpk" tabindex="-1"></button><span id="vcSt"></span>';
+      document.body.appendChild(d);
+      const $ = (i) => document.getElementById(i);
+      $('vcMic').onclick = (e) => { vcToggleMic(); e.target.blur(); };
+      $('vcPtt').onclick = (e) => { VC.ptt = !VC.ptt; vcApply(); e.target.blur(); };
+      $('vcSpk').onclick = (e) => { VC.deaf = !VC.deaf; Object.values(VC.audios).forEach((a) => { a.muted = VC.deaf; }); vcApply(); e.target.blur(); };
+      vcApply();
+    })();
+    window.addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') return;
+      if (e.code === 'KeyM' && !e.repeat) vcToggleMic();
+      if (e.code === 'KeyV' && !e.repeat) { VC.talk = true; vcApply(); }
+    });
+    window.addEventListener('keyup', (e) => { if (e.code === 'KeyV') { VC.talk = false; vcApply(); } });
+    document.addEventListener('click', () => { if (VC.ctx) vcCtx(); });
+
+    // Speaking indicators + auto-link retry
+    let _vcTick = 0;
+    setInterval(() => {
+      vcBind();
+      document.getElementById('voicePanel').classList.toggle('hidden', !peer);
+      if (++_vcTick % 25 === 0) vcSync();
+      players.forEach((p) => { p._speak = false; });
+      const myTrack = VC.mic && VC.mic.getAudioTracks()[0];
+      for (const k in VC.ana) {
+        const a = VC.ana[k]; a.an.getByteTimeDomainData(a.buf);
+        let s = 0; for (let i = 0; i < a.buf.length; i++) { const v = (a.buf[i] - 128) / 128; s += v * v; }
+        const loud = Math.sqrt(s / a.buf.length) > 0.03 && (k !== 'me' || (myTrack && myTrack.enabled));
+        const idx = k === 'me' ? myPlayerIndex : VC.map[k];
+        if (loud && players[idx]) players[idx]._speak = true;
+      }
+      const me = players[myPlayerIndex];
+      document.getElementById('vcMic').classList.toggle('talk', !!(me && me._speak));
+      const n = Object.keys(VC.calls).length;
+      document.getElementById('vcSt').textContent = n ? `🔗 ${n}` : '';
+    }, 120);
+
+    // Host registers each joiner's peer id and shares the voice roster with everyone
+    const _vcHandle = handleNetworkMessage;
+    handleNetworkMessage = function (msg, src) {
+      if (msg && msg.type === 'VOICE_PEERS') {
+        if (!isHost) { msg.list.forEach((e) => { VC.map[e.pid] = e.index; }); vcSync(); }
+        return;
+      }
+      _vcHandle(msg, src);
+      if (isHost && msg && msg.type === 'JOIN_REQ' && src && src.peer) {
+        const idx = players.findIndex((p, i) => i > 0 && p.connected && p.name === msg.name);
+        if (idx > 0) VC.map[src.peer] = idx;
+        if (peer && peer.id) VC.map[peer.id] = 0;
+        sendNetMessage({ type: 'VOICE_PEERS', list: Object.entries(VC.map).map(([pid, index]) => ({ pid, index })) });
+        vcSync();
+      }
+    };
+    const _vcClean = cleanupNetwork;
+    cleanupNetwork = function () {
+      _vcClean();
+      Object.values(VC.calls).forEach((c) => { try { c.close(); } catch (e) {} });
+      VC.calls = {}; VC.map = {}; VC.bound = null; delete VC.ana.me;
+      Object.keys(VC.audios).forEach(vcStop);
+      if (VC.mic) { VC.mic.getTracks().forEach((t) => t.stop()); VC.mic = null; }
+      VC.on = false; vcApply();
+    };
+
+    function showVictorySummary() {
+      const statsEl = document.getElementById('victoryStats');
+      const playerList = players.map(p => `<span style="color:${p.color}; font-weight:700;">${p.name} (${p.colorName})</span>`).join(', ');
+      statsEl.innerHTML = `
+        <div>🏆 <strong>Main Gate Unlocked By:</strong> ${escapedByPlayerName}</div>
+        <div>🗝️ <strong>Garden Key Found By:</strong> ${keyCarrierName || escapedByPlayerName} (${GARDEN_LANDMARKS[keyLandmarkIndex].name})</div>
+        <div>⏱️ <strong>Total Escape Time:</strong> ${escapeDurationSec} seconds</div>
+        <div>🌀 <strong>Teleport Gates Entered:</strong> ${gatesUsedCount}</div>
+        <div>💀 <strong>Team Reset Attempts:</strong> ${teamAttempts}</div>
+        <div>🛡️ <strong>Escaped Team:</strong> ${playerList}</div>
+      `;
+      document.getElementById('victoryOverlay').classList.remove('hidden');
+    }
+
+/* DEVIL FORT / First-person renderer. World coordinates and networking remain in
+   original pixels; visuals use metres via S. No external art assets required. */
+const S = 0.0125;
+const FPP = { roomId:-1, pitch:0, paused:false, moving:false, bob:true, audio:true,
+  fov:78, sensitivity:0.0016, quality:'balanced', flashlight:true, transition:0,
+  coarse:matchMedia('(pointer:coarse)').matches, drag:false, last:performance.now(),
+  time:0, step:0, cinematic:0, elapsed:0, frames:0, fps:0, ready:false };
+let renderer, scene, camera, root3D, moonLight, hemiLight, flashLight, flashTarget,
+  hand, ambientGain, ambientNodes=[], torchSources=[], torchPool=[], ghosts3D=[],
+  allies3D=[], gateSurfaces=[], exitHinges=[], soulMeshes=[], waterMesh, keyMesh,
+  particles, leafMesh, leafData=[], glowTexture, materials={}, geometries={}, batchMap, decorationColliders=[];
+const canvas = document.getElementById('gameCanvas');
+const byId = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const smooth = t => { t=clamp(t,0,1); return t*t*(3-2*t); };
+function cleanName(value) { return String(value).replace(/[<>&"'`]/g,'').trim().slice(0,12).toUpperCase() || 'HUNTER'; }
+function rng(seed) { return () => { seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }; }
+function fatal(message) { byId('fatalDetail').textContent=message;byId('fatalError').classList.remove('hidden'); }
+function geometry(key, fn) { return geometries[key] || (geometries[key]=fn()); }
+function mesh(geo,mat,x=0,y=0,z=0,parent=root3D) {
+  const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function box(x,y,z,w,h,d,mat=materials.stone,parent=root3D) {
+  const m=mesh(geometry('cube',()=>new THREE.BoxGeometry(1,1,1)),mat,x,y,z,parent);m.scale.set(w,h,d);return m;
+}
+function cylinder(x,y,z,rTop,rBottom,h,mat=materials.stone,parent=root3D,segments=12) {
+  const key=`cyl:${rTop}:${rBottom}:${h}:${segments}`;
+  return mesh(geometry(key,()=>new THREE.CylinderGeometry(rTop,rBottom,h,segments)),mat,x,y,z,parent);
+}
+function sphere(x,y,z,r,mat,parent=root3D) {
+  const m=mesh(geometry('sphere',()=>new THREE.SphereGeometry(1,16,12)),mat,x,y,z,parent);m.scale.setScalar(r);return m;
+}
+function beam(a,b,r,mat=materials.wood,parent=root3D) {
+  const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),v=bv.clone().sub(av);
+  const m=cylinder(0,0,0,r*.65,r,v.length(),mat,parent,7);m.position.copy(av).add(bv).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return m;
+}
+function block(x,y,z,w,h,d,mat=materials.stone,rot=0) {
+  let arr=batchMap.get(mat);if(!arr){arr=[];batchMap.set(mat,arr);}arr.push([x,y,z,w,h,d,rot]);
+}
+function flushBlocks() {
+  const dummy=new THREE.Object3D();
+  batchMap.forEach((data,mat)=>{const m=new THREE.InstancedMesh(geometry('cube',()=>new THREE.BoxGeometry(1,1,1)),mat,data.length);
+    data.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.set(0,0,p[6]);dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.castShadow=true;m.receiveShadow=true;root3D.add(m);});
+}
+function canvasTexture(w,h,paint,srgb=true) {
+  const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
+  const tex=new THREE.CanvasTexture(c);if(srgb)tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tex;
+}
+function surface(kind) {
+  const tex=canvasTexture(512,512,(c,w,h)=>{
+    const R=rng(kind==='stone'?23:kind==='floor'?72:kind==='grass'?51:18);
+    c.fillStyle=kind==='grass'?'#253327':kind==='wood'?'#3c3027':'#424744';c.fillRect(0,0,w,h);
+    if(kind==='stone'||kind==='floor') {
+      const rows=kind==='stone'?8:4, bh=h/rows,bw=kind==='stone'?128:128;
+      for(let row=0;row<rows;row++)for(let col=-1;col<5;col++){
+        const x=col*bw+(row%2?bw/2:0),y=row*bh,v=55+R()*39;
+        const g=c.createLinearGradient(x,y,x+bw,y+bh);g.addColorStop(0,`rgb(${v+24},${v+25},${v+20})`);g.addColorStop(1,`rgb(${v},${v+4},${v})`);
+        c.fillStyle=g;c.fillRect(x+2,y+2,bw-4,bh-4);c.strokeStyle='#151d1c';c.lineWidth=3;c.strokeRect(x+1,y+1,bw-2,bh-2);
+        c.strokeStyle='#a4aba333';c.lineWidth=1;c.strokeRect(x+4,y+4,bw-8,bh-8);
+        if(R()>.48){c.strokeStyle='#10191899';c.beginPath();let px=x+R()*bw,py=y+4;c.moveTo(px,py);for(let j=0;j<5;j++){px+=(R()-.5)*20;py+=bh/6;c.lineTo(px,py);}c.stroke();}
+      }
+    }
+    for(let i=0;i<21000;i++){
+      const v=R(),x=R()*w,y=R()*h;
+      c.fillStyle=kind==='grass'?`rgba(${25+v*30},${42+v*40},${20+v*25},.38)`:`rgba(${v>.5?'220,224,208':'8,17,15'},${R()*.16})`;
+      c.fillRect(x,y,kind==='wood'?1:1+R()*2,kind==='wood'?10+R()*100:1+R()*2);
+    }
+    if(kind!=='wood')for(let i=0;i<65;i++){
+      const x=R()*w,y=R()*h,r=5+R()*45,g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,kind==='grass'?'#53633355':'#263c2345');g.addColorStop(1,'#19261c00');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+  });tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  const bump=tex.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;
+  return new THREE.MeshStandardMaterial({map:tex,bumpMap:bump,bumpScale:kind==='grass'?.1:.055,roughness:kind==='floor'?.48:.91,metalness:kind==='floor'?.08:0});
+}
+function tiledMaterial(base,rx,ry) {
+  const m=base.clone();m.map=base.map.clone();m.map.repeat.set(rx,ry);m.map.needsUpdate=true;
+  m.bumpMap=base.bumpMap.clone();m.bumpMap.repeat.set(rx,ry);m.bumpMap.needsUpdate=true;m.userData.temporary=true;return m;
+}
+function glow(x,y,z,color,size,parent=root3D,opacity=.35) {
+  const mat=new THREE.SpriteMaterial({map:glowTexture,color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false});
+  const s=new THREE.Sprite(mat);s.position.set(x,y,z);s.scale.set(size,size,1);parent.add(s);return s;
+}
+function label(text,x,y,z,w=2.3,parent=root3D) {
+  const tex=canvasTexture(512,96,(c)=>{c.fillStyle='#10191add';c.fillRect(0,0,512,96);c.strokeStyle='#d2c09866';c.strokeRect(1,1,510,94);c.fillStyle='#d8d1b9';c.textAlign='center';c.font='23px Georgia';c.fillText(text,256,57);});
+  const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false});mat.userData.temporary=true;
+  const s=new THREE.Sprite(mat);s.position.set(x,y,z);s.scale.set(w,w*96/512,1);parent.add(s);return s;
+}
+function decorationCollider(x,z,w,d) {
+  decorationColliders.push({x:(x-w/2)/S,y:(z-d/2)/S,w:w/S,h:d/S,type:'decoration'});
+}
+function arch(x,z,width,height,depth=.5,mat=materials.trim) {
+  const radius=width/2, spring=height-radius;
+  for(const side of [-1,1])decorationCollider(x+side*(radius+.18),z,.36,depth);
+  block(x-radius-.18,spring/2,z,.36,spring,depth,mat);block(x+radius+.18,spring/2,z,.36,spring,depth,mat);
+  for(let i=0;i<16;i++){const a=(i+.5)*Math.PI/16;block(x+Math.cos(a)*(radius+.18),spring+Math.sin(a)*(radius+.18),z,.36,(radius+.2)*Math.PI/16*1.08,depth,mat,a);}
+  block(x-radius-.18,.14,z,.58,.28,depth+.2,mat);block(x+radius+.18,.14,z,.58,.28,depth+.2,mat);
+}
+function makePortal(g) {
+  const x=g.x*S,z=g.y*S;arch(x,z,1.65,3.1,.48);
+  const shape=new THREE.Shape();shape.moveTo(-.78,0);shape.lineTo(.78,0);shape.lineTo(.78,2.25);shape.absarc(0,2.25,.78,0,Math.PI,false);shape.closePath();
+  const color=g.isToMainCourtyard?0xc1a15d:0x538480;
+  const mat=new THREE.ShaderMaterial({uniforms:{time:{value:0},tint:{value:new THREE.Color(color)}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform float time;uniform vec3 tint;void main(){float n=sin(vUv.x*16.+sin(vUv.y*12.-time)*2.)*sin(vUv.y*17.+time*.8);float e=.15+.12*n;gl_FragColor=vec4(tint*e,.77);}',transparent:true,side:THREE.DoubleSide,depthWrite:false});
+  const plane=mesh(new THREE.ShapeGeometry(shape),mat,x,.03,z);plane.castShadow=false;gateSurfaces.push(mat);
+  for(const side of [-1,1])torch(x+side*1.25,z,1.95,color,true);
+  label(g.label+' · '+rooms[g.targetRoomId].name,x,3.65,z,3.5);
+  const ring=mesh(geometry('portal-ring',()=>new THREE.TorusGeometry(.74,.035,6,32)),materials.brass,x,.04,z);ring.rotation.x=-Math.PI/2;
+}
+function torch(x,z,y=2.4,color=0xffb15d,small=false) {
+  cylinder(x,y-.2,z,.045,.065,.5,materials.iron);
+  const m=sphere(x,y+.13,z,.09,materials.fire);m.scale.y=2.3;
+  glow(x,y+.15,z,color,small?.9:1.6,root3D,.3);
+  torchSources.push({position:new THREE.Vector3(x,y+.18,z),color,intensity:small?9:20,flame:m,phase:torchSources.length*2.1});
+}
+function deadTree(x,z,scale=1,seed=20) {
+  const R=rng(seed),group=new THREE.Group();group.position.set(x,0,z);group.scale.setScalar(scale);root3D.add(group);
+  beam([0,0,0],[.12,2.3,.06],.24,materials.wood,group);beam([.12,2.1,.06],[-.1,4.8,.1],.12,materials.wood,group);
+  for(let i=0;i<7;i++){const a=i*2.4,sy=1.2+i*.4,ex=Math.cos(a)*(1+R()),ez=Math.sin(a)*(1+R());beam([.1,sy,0],[ex,sy+1.1,ez],.09,materials.wood,group);beam([ex,sy+1.1,ez],[ex*1.35,sy+1.8+R(),ez*1.4],.035,materials.wood,group);}
+  for(let i=0;i<5;i++){const a=i*1.26;beam([0,.2,0],[Math.cos(a)*.9,.04,Math.sin(a)*.9],.11,materials.wood,group);}
+  return group;
+}
+function makeGhost(color=0x9aafb0) {
+  const group=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color,roughness:.95,transparent:true,opacity:.66,side:THREE.DoubleSide,depthWrite:false,emissive:0x243a3b,emissiveIntensity:.3});
+  const geo=new THREE.CylinderGeometry(.23,.52,1.7,20,12,true),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));p.setY(i,y+(y<-.5?Math.sin(a*7)*.17:0));p.setX(i,p.getX(i)*(1+Math.sin(a*9)*.08));}
+  geo.computeVertexNormals();mesh(geo,mat,0,1.08,0,group);
+  sphere(0,2.02,0,.28,mat,group);const face=sphere(0,2.01,-.19,.22,materials.black,group);face.scale.set(.8,1.05,.4);
+  for(const side of [-1,1])sphere(side*.075,2.03,-.28,.026,materials.eyes,group);
+  beam([-.2,1.7,0],[-.62,1.05,-.2],.075,mat,group);beam([.2,1.7,0],[.62,1.05,-.2],.075,mat,group);
+  glow(0,1.2,0,color,2.5,group,.12);group.userData.cloak=mat;root3D.add(group);return group;
+}
+function makeAlly(p) {
+  const g=new THREE.Group();const coat=new THREE.MeshStandardMaterial({color:p.color,roughness:.9});
+  cylinder(0,1.05,0,.22,.28,.72,coat,g);sphere(0,1.61,0,.17,materials.skin,g);
+  for(const s of [-1,1]){cylinder(s*.13,.42,0,.09,.08,.8,materials.iron,g);beam([s*.23,1.35,0],[s*.32,.9,-.15],.08,coat,g);}
+  label(p.name,0,2.15,0,1.6,g);root3D.add(g);return g;
+}
+function gardenLandmarks() {
+  GARDEN_LANDMARKS.forEach((lm,i)=>{
+    const x=lm.x*S,z=lm.y*S;
+    // Visible structures sit just behind the interaction point, keeping the key reachable.
+    if(i===0){
+      decorationCollider(x,z-.65,1.5,1.2);
+      block(x,.35,z-.65,1.5,.7,1.2,materials.trim);cylinder(x,1.1,z-.65,.28,.38,1,materials.stone);
+      sphere(x,1.85,z-.65,.3,materials.stone);for(const s of [-1,1]){const wing=mesh(geometry('wing',()=>new THREE.ConeGeometry(.45,1.4,3)),materials.stone,x+s*.55,1.7,z-.65);wing.rotation.z=-s*.85;beam([x+s*.2,1.4,z-.6],[x+s*.4,.95,z-.25],.11,materials.stone);}
+      for(const s of [-1,1])sphere(x+s*.1,1.92,z-.38,.03,materials.eyes);
+    } else if(i===1){
+      decorationCollider(x,z-1.6,2.8,2.8);
+      const basin=mesh(geometry('basin',()=>new THREE.TorusGeometry(1.25,.18,8,40)),materials.trim,x,.42,z-1.6);basin.rotation.x=Math.PI/2;
+      cylinder(x,.15,z-1.6,1.4,1.5,.3,materials.stone);
+      waterMesh=mesh(geometry('water',()=>new THREE.CircleGeometry(1.22,48)),new THREE.MeshStandardMaterial({color:0x24413d,metalness:.55,roughness:.19,transparent:true,opacity:.9}),x,.4,z-1.6);waterMesh.rotation.x=-Math.PI/2;
+      cylinder(x,.9,z-1.6,.15,.25,1.3,materials.trim);const bowl=mesh(geometry('bowl',()=>new THREE.TorusGeometry(.55,.1,8,32)),materials.trim,x,1.4,z-1.6);bowl.rotation.x=Math.PI/2;
+    } else if(i===2){decorationCollider(x,z-.8,.65,.65);deadTree(x,z-.8,1.7,79);glow(x,.35,z-.65,0x9b7d4b,1.7,root3D,.1);
+    } else if(i===3){
+      const back=z-2.5;decorationCollider(x,back,4,3.5);block(x,.12,back,4,.24,3.5,materials.trim);
+      for(const sx of [-2,0,2])for(const sz of [-1.75,1.75])beam([x+sx,.15,back+sz],[x+sx,2.5,back+sz],.035,materials.iron);
+      for(const sx of [-2,-1,0,1,2]){beam([x+sx,2.5,back-1.75],[x+sx,3.45,back],.035,materials.iron);beam([x+sx,3.45,back],[x+sx,2.5,back+1.75],.035,materials.iron);}
+      beam([x-2,3.45,back],[x+2,3.45,back],.045,materials.iron);
+      for(const sx of [-1.5,.5,1.5]){const glass=box(x+sx,1.4,back-1.75,.86,2.1,.025,materials.glass);glass.castShadow=false;}
+      for(let j=0;j<4;j++)cylinder(x-1.4+j*.9,.35,back-.3,.23,.16,.5,materials.clay);
+    } else {
+      const bz=z-2;decorationCollider(x,bz,2.7,2.6);block(x,1.25,bz,2.7,2.5,2.6,materials.stone);block(x,2.6,bz,3.2,.3,3,materials.trim);
+      const roof=mesh(geometry('tomb-roof',()=>new THREE.ConeGeometry(2.15,1,4)),materials.trim,x,3.2,bz);roof.rotation.y=Math.PI/4;
+      box(x,1,bz+1.31,.85,1.9,.03,materials.black);arch(x,bz+1.34,1.05,2.2,.22);
+      for(let j=0;j<7;j++)beam([x-1.42,.1+j*.3,bz+1.38],[x-1.1+Math.sin(j)*.25,.7+j*.3,bz+1.4],.018,materials.leaf);
+    }
+    label(lm.name.split(' (')[0],x,3.5,z-1,3.2);torch(x+1.9,z+.5,1.15,0xf5bd75);
+    if(i===keyLandmarkIndex){keyMesh=new THREE.Group();keyMesh.position.set(x,.65,z);root3D.add(keyMesh);const ring=mesh(geometry('key-ring',()=>new THREE.TorusGeometry(.12,.025,8,20)),materials.brass,0,0,0,keyMesh);box(.2,-.01,0,.3,.035,.035,materials.brass,keyMesh);box(.32,-.06,0,.035,.12,.035,materials.brass,keyMesh);glow(.1,0,0,0xffd885,.8,keyMesh,.4);}
+  });
+}
+function scatterGarden(room) {
+  const R=rng(921),w=room.w*S,h=room.h*S,positions=[];
+  for(let i=0;i<34;i++){
+    let x=2+R()*(w-4),z=2+R()*(h-4);
+    if(Math.abs(x-w/2)<2.4||GARDEN_LANDMARKS.some(l=>Math.hypot(x-l.x*S,z-l.y*S)<3.8)||room.gates.some(g=>Math.hypot(x-g.x*S,z-g.y*S)<2.3))continue;
+    if(room.obstacles.some(o=>x>o.x*S-1&&x<(o.x+o.w)*S+1&&z>o.y*S-1&&z<(o.y+o.h)*S+1))continue;
+    deadTree(x,z,.6+R()*.5,i+14);
+    // Trunks now participate in collision and ghost line-of-sight.
+    room.obstacles.push({x:x/S-14,y:z/S-14,w:28,h:28,type:'tree'});
+  }
+  const count=FPP.quality==='low'?1200:FPP.quality==='high'?5200:3000;
+  const geo=new THREE.PlaneGeometry(.1,.45,1,2);geo.translate(0,.22,0);
+  const mat=materials.leaf.clone();mat.side=THREE.DoubleSide;
+  leafMesh=new THREE.InstancedMesh(geo,mat,count);const dummy=new THREE.Object3D();leafData=[];
+  for(let i=0;i<count;i++){
+    let x=1.8+R()*(w-3.6),z=1.8+R()*(h-3.6);
+    if(Math.abs(x-w/2)<1.3||Math.abs(z-h/2)<1||room.gates.some(g=>Math.hypot(x-g.x*S,z-g.y*S)<1.2)){x=1.6+R()*1.2;}
+    const sc=.45+R()*1.2;dummy.position.set(x,.01,z);dummy.rotation.set(0,R()*Math.PI,0);dummy.scale.setScalar(sc);dummy.updateMatrix();leafMesh.setMatrixAt(i,dummy.matrix);
+    leafMesh.setColorAt(i,new THREE.Color().setHSL(.22+R()*.05,.22,.16+R()*.13));
+  }
+  leafMesh.receiveShadow=true;root3D.add(leafMesh);
+  // Distant cypress silhouettes provide a readable garden boundary.
+  for(let i=0;i<20;i++){const x=2+i*(w-4)/19;for(const z of [1.6,h-1.6]){cylinder(x,1.5,z,.12,.18,3,materials.wood);const m=mesh(geometry('cypress',()=>new THREE.ConeGeometry(.85,5,9)),materials.leaf,x,3.5,z);m.scale.y=.8+R()*.4;}}
+}
+function makeExit(room) {
+  const x=room.mainExitGate.x*S,z=room.mainExitGate.y*S;
+  arch(x,z,3.8,5.6,1.15,materials.trim);
+  block(x-4.5,3.5,z,4.8,7,1.4);block(x+4.5,3.5,z,4.8,7,1.4);block(x,6.6,z,5,1.2,1.4);
+  exitHinges=[];
+  for(const side of [-1,1]){
+    const hinge=new THREE.Group();hinge.position.set(x+side*1.9,0,z);root3D.add(hinge);exitHinges.push(hinge);
+    for(let j=0;j<8;j++){const lx=-side*(.12+j*.235);box(lx,2.3,0,.055,4.5,.08,materials.iron,hinge);const tip=mesh(geometry('spear',()=>new THREE.ConeGeometry(.07,.24,4)),materials.iron,lx,4.65,0,hinge);}
+    for(const y of [.45,2.35,4.3])box(-side*.95,y,0,1.9,.1,.12,materials.iron,hinge);
+    box(-side*1.65,1.7,.07,.18,.26,.16,materials.brass,hinge);
+    torch(x+side*2.7,z+.85,2.6);
+  }
+  for(const side of [-1,1]){
+    cylinder(x+side*7.6,4.5,z-.5,2,2.2,9,materials.stone,root3D,12);
+    cylinder(x+side*7.6,8.8,z-.5,2.3,2.3,.5,materials.trim,root3D,12);
+    for(let k=0;k<12;k++){const a=k/12*Math.PI*2;block(x+side*7.6+Math.cos(a)*2.05,9.4,z-.5+Math.sin(a)*2.05,.55,.9,.55,materials.trim);}
+  }
+  // Exterior road and landscape for a camera that actually exits the fort.
+  const road=mesh(new THREE.PlaneGeometry(10,65),tiledMaterial(materials.floor,5,30),x,-.02,-26);road.rotation.x=-Math.PI/2;
+  const land=mesh(new THREE.PlaneGeometry(190,160),tiledMaterial(materials.grass,45,40),x,-.05,-40);land.rotation.x=-Math.PI/2;
+  for(let i=0;i<18;i++){const side=i%2?-1:1;deadTree(x+side*(7+(i%4)*2),-5-Math.floor(i/2)*5,.8+(i%3)*.3,50+i);}
+  label('THE BASTION · MAIN GATE',x,6.1,z+.7,4.8);
+}
+function clearRoom() {
+  if(!root3D)return;
+  const mats=new Set(),geos=new Set(),sharedGeo=new Set(Object.values(geometries)),sharedMat=new Set(Object.values(materials));
+  root3D.traverse(o=>{if(o.geometry&&!sharedGeo.has(o.geometry))geos.add(o.geometry);if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(!sharedMat.has(m))mats.add(m);}});
+  geos.forEach(g=>g.dispose());mats.forEach(m=>{if(m.userData.temporary){if(m.map)m.map.dispose();if(m.bumpMap)m.bumpMap.dispose();}m.dispose();});
+  scene.remove(root3D);root3D=null;
+}
+function buildRoom(id) {
+  clearRoom();root3D=new THREE.Group();scene.add(root3D);batchMap=new Map();decorationColliders=[];torchSources=[];ghosts3D=[];allies3D=[];gateSurfaces=[];soulMeshes=[];exitHinges=[];keyMesh=null;waterMesh=null;leafMesh=null;
+  FPP.roomId=id;const r=rooms[id],w=r.w*S,h=r.h*S,outdoor=id>=6;
+  // Decoration colliders are regenerated deterministically on each visit.
+  r.obstacles=r.obstacles.filter(o=>o.type!=='tree'&&o.type!=='decoration');
+  scene.background.set(outdoor?0x111f28:0x10191e);scene.fog.color.copy(scene.background);scene.fog.density=outdoor?.024:.031;
+  hemiLight.intensity=outdoor?.72:.42;moonLight.intensity=outdoor?1.8:.65;moonLight.color.set(0xa7c8df);
+  moonLight.position.set(w/2-12,25,h/2-18);moonLight.target.position.set(w/2,0,h/2);moonLight.target.updateMatrixWorld();
+  const floor=mesh(new THREE.PlaneGeometry(w,h),tiledMaterial(id===6?materials.grass:materials.floor,w/3,h/3),w/2,0,h/2);floor.rotation.x=-Math.PI/2;
+  // Collision boundaries coincide with visible inside wall faces.
+  const boundary=90*S,thick=.7,wallH=outdoor?5.8:6.7;
+  const wallMat=tiledMaterial(materials.stone,w/2.5,2.5);
+  box(w/2,wallH/2,h-boundary+thick/2,w,wallH,thick,wallMat);
+  box(boundary-thick/2,wallH/2,h/2,thick,wallH,h,tiledMaterial(materials.stone,h/2.5,2.5));
+  box(w-boundary+thick/2,wallH/2,h/2,thick,wallH,h,tiledMaterial(materials.stone,h/2.5,2.5));
+  if(id!==7)box(w/2,wallH/2,boundary-thick/2,w,wallH,thick,wallMat);
+  else{box((w/2-2)/2,wallH/2,boundary-thick/2,w/2-2,wallH,thick,wallMat);box(w-(w/2-2)/2,wallH/2,boundary-thick/2,w/2-2,wallH,thick,wallMat);}
+  for(let x=1.5;x<w-1;x+=1.4)for(const z of [boundary-.15,h-boundary+.15])block(x,wallH+.4,z,.7,.8,.9,materials.trim);
+  for(let z=2;z<h-1;z+=2.9)for(const x of [boundary+.05,w-boundary-.05]){block(x,wallH/2,z,.45,wallH,.6,materials.trim);block(x,.2,z,.7,.4,.85,materials.trim);}
+  if(!outdoor){
+    const ceiling=mesh(new THREE.PlaneGeometry(w,h),tiledMaterial(materials.stone,12,10),w/2,6.75,h/2);ceiling.rotation.x=Math.PI/2;
+    // Vault ribs span the main sight line, giving the hall a recognizable silhouette.
+    for(let z=4;z<h-1;z+=7.8){arch(w/2,z,12.3,6.5,.32,materials.trim);}
+  }
+  for(const o of r.obstacles){
+    const x=(o.x+o.w/2)*S,z=(o.y+o.h/2)*S,ow=o.w*S,oh=o.h*S;
+    if(o.type==='hedge'){
+      block(x,.95,z,ow,1.9,oh,materials.hedge);block(x,.12,z,ow+.16,.24,oh+.16,materials.trim);
+      const R=rng(o.x+o.y);for(let j=0;j<24;j++){const m=sphere(x+(R()-.5)*ow,1.7+R()*.3,z+(R()-.5)*oh,.22,materials.leaf);m.scale.set(1.4,.7,1.1);}
+    }else{
+      block(x,.18,z,ow+.2,.36,oh+.2,materials.trim);block(x,3.25,z,ow-.1,6.1,oh-.1);block(x,6.25,z,ow+.35,.45,oh+.35,materials.trim);
+      for(const s of [-1,1]){block(x+s*(ow/2-.1),3.15,z,.15,5.8,oh+.04,materials.trim);}
+      if(id===1){const cloth=box(x,4.3,z+oh/2+.04,.9,2.3,.025,materials.cloth);cloth.castShadow=false;}
+      torch(x+ow/2+.15,z,2.3);
+    }
+  }
+  for(let x=4;x<w-3;x+=7.4){torch(x,boundary+.45,2.5);torch(x,h-boundary-.45,2.5);}
+  if(id===3){for(let z=4;z<h-3;z+=3.2){block(1.8,1.65,z,1.1,3.3,2.5,materials.wood);for(let y=.5;y<3;y+=.6)for(let j=0;j<11;j++)block(2.4,y,z-1.05+j*.19,.28,.4,.13,j%3?materials.cloth:materials.wood);}}
+  if(id===2){for(let z=4;z<h-3;z+=4.2){block(2.15,.5,z,1.7,1,2.3,materials.trim);block(2.15,1.07,z,1.9,.15,2.5,materials.stone);}}
+  if(id===4){for(let z=4;z<h-3;z+=5){for(let j=0;j<6;j++)block(1.9+j*.21,2,z,.045,4,.06,materials.iron);block(2.4,3.9,z,1.3,.1,.2,materials.iron);}}
+  if(id===5){
+    const altarZ=6.5;block(w/2,.4,altarZ,3,.8,2,materials.trim);block(w/2,.9,altarZ,3.3,.2,2.2,materials.stone);
+    const circle=mesh(geometry('ritual',()=>new THREE.TorusGeometry(2.5,.025,5,64)),materials.brass,w/2,.025,altarZ+4);circle.rotation.x=Math.PI/2;
+    for(let j=0;j<9;j++)torch(w/2+Math.cos(j*.698)*2.6,altarZ+4+Math.sin(j*.698)*2.6,.3);
+  }
+  r.gates.forEach(makePortal);
+  if(r.clueBoard){const x=r.clueBoard.x*S,z=r.clueBoard.y*S;
+    for(const s of [-1,1])block(x+s*.5,.85,z,.08,1.7,.09,materials.wood);
+    box(x,1.65,z,1.3,.85,.13,materials.wood);
+    const tex=canvasTexture(512,320,c=>{c.fillStyle='#b6a67f';c.fillRect(0,0,512,320);c.fillStyle='#343c32';c.font='23px Georgia';c.textAlign='center';c.fillText('THE GARDENER’S LAST LETTER',256,65);c.font='18px Georgia';['Five witnesses keep the old garden.', 'One guards the key beneath its roots.', 'Read the inscription. Break the curse.', '', '[ E ]  READ THE CLUE'].forEach((t,i)=>c.fillText(t,256,115+i*36));});
+    const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.95,side:THREE.DoubleSide});mat.userData.temporary=true;mesh(new THREE.PlaneGeometry(1.18,.74),mat,x,1.65,z+.075);torch(x+.95,z+.2,1.6);
+  }
+  if(id===6){gardenLandmarks();scatterGarden(r);}
+  if(r.mainExitGate)makeExit(r);
+  ghosts3D=r.ghosts.map(()=>makeGhost());
+  players.forEach(p=>{if(p.index!==myPlayerIndex){allies3D.push({index:p.index,mesh:makeAlly(p)});}});
+  const R=rng(183+id),dust=new Float32Array(270*3);for(let i=0;i<270;i++){dust[i*3]=R()*w;dust[i*3+1]=.3+R()*5;dust[i*3+2]=R()*h;}
+  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(dust,3));particles=new THREE.Points(pg,new THREE.PointsMaterial({color:outdoor?0xb8bea0:0xddd2b0,size:.025,transparent:true,opacity:.35,depthWrite:false}));root3D.add(particles);
+  flushBlocks();
+  r.obstacles.push(...decorationColliders);
+}
+function requestLook() {
+  if(FPP.coarse||!FPP.ready||gameState!=='PLAYING'||FPP.paused)return;
+  try { const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{byId('lookHint').textContent='Drag to look · WASD move · Esc settings';}); }catch(e){byId('lookHint').textContent='Drag to look · WASD move · Esc settings';}
+}
+function releaseLook(){if(document.pointerLockElement===canvas)document.exitPointerLock();}
+function clearKeys(){Object.keys(keys).forEach(k=>keys[k]=false);joyActive=false;joyDX=joyDY=0;touchSprint=false;FPP.drag=false;VC.talk=false;vcApply();}
+function togglePause(force) {
+  if(gameState!=='PLAYING')return;
+  FPP.paused=typeof force==='boolean'?force:!FPP.paused;
+  byId('pauseMenu').classList.toggle('hidden',!FPP.paused);
+  byId('pauseInfo').textContent=isMultiplayer?'Your controls are paused. The multiplayer session continues.':'The fort is paused.';
+  if(FPP.paused){clearKeys();releaseLook();}updateAmbient();
+}
+function applyQuality(value) {
+  FPP.quality=value;byId('quality').value=value;
+  if(!renderer)return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,value==='high'?1.75:value==='low'?.85:1.2));
+  renderer.shadowMap.enabled=value!=='low';moonLight.castShadow=value==='high';flashLight.castShadow=value!=='low';
+  flashLight.shadow.mapSize.set(value==='high'?1536:1024,value==='high'?1536:1024);
+  if(flashLight.shadow.map){flashLight.shadow.map.dispose();flashLight.shadow.map=null;}
+  if(leafMesh)leafMesh.count=Math.min(leafMesh.instanceMatrix.count,value==='low'?1200:value==='high'?5200:3000);
+  scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);}});
+  resize3D();
+}
+function resize3D(){if(!renderer)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function setupControls() {
+  canvas.addEventListener('click',()=>{if(gameState==='PLAYING')requestLook();});
+  canvas.addEventListener('pointerdown',e=>{if(gameState!=='PLAYING'||FPP.paused)return;FPP.drag=true;FPP.dragX=e.clientX;FPP.dragY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointerup',()=>FPP.drag=false);canvas.addEventListener('pointercancel',()=>FPP.drag=false);
+  window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)look(e.movementX,e.movementY);});
+  canvas.addEventListener('pointermove',e=>{if(FPP.drag&&document.pointerLockElement!==canvas){look(e.clientX-FPP.dragX,e.clientY-FPP.dragY);FPP.dragX=e.clientX;FPP.dragY=e.clientY;}});
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas&&gameState==='PLAYING'&&byId('clueModal').classList.contains('hidden'))togglePause(true);});
+  document.addEventListener('pointerlockerror',()=>{byId('lookHint').textContent='Drag the scene to look · WASD move';});
+  window.addEventListener('blur',()=>{clearKeys();if(gameState==='PLAYING')togglePause(true);});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearKeys();if(gameState==='PLAYING')togglePause(true);}});
+  window.addEventListener('keydown',e=>{
+    if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.repeat)return;
+    if(e.code==='Escape'&&gameState==='PLAYING'){if(!byId('clueModal').classList.contains('hidden'))closeClueModal();togglePause(true);}
+    if(e.code==='KeyF'&&gameState==='PLAYING')FPP.flashlight=!FPP.flashlight;
+    if(e.code==='Tab'&&gameState==='PLAYING'){e.preventDefault();byId('mapPanel').classList.toggle('hidden');}
+    if(e.code==='KeyG'&&gameState==='PLAYING'){const modes=['low','balanced','high'];applyQuality(modes[(modes.indexOf(FPP.quality)+1)%3]);showToast('Graphics: '+FPP.quality);}
+  });
+  const oldClose=closeClueModal;closeClueModal=function(){oldClose();if(!FPP.paused)requestLook();};
+  const touchActions=document.querySelector('.touch-actions');
+  const mapBtn=document.createElement('button');mapBtn.className='touch-btn';mapBtn.textContent='MAP';mapBtn.onclick=()=>byId('mapPanel').classList.toggle('hidden');touchActions.appendChild(mapBtn);
+  const lightBtn=document.createElement('button');lightBtn.className='touch-btn';lightBtn.textContent='LIGHT';lightBtn.onclick=()=>{FPP.flashlight=!FPP.flashlight;};touchActions.appendChild(lightBtn);
+  joyZone.addEventListener('touchcancel',clearKeys);sprintBtn.addEventListener('touchcancel',()=>touchSprint=false);
+}
+function look(dx,dy){const me=players[myPlayerIndex];if(!me||gameState!=='PLAYING'||FPP.paused||!byId('clueModal').classList.contains('hidden'))return;me.angle+=dx*FPP.sensitivity;FPP.pitch=clamp(FPP.pitch-dy*FPP.sensitivity,-1.35,1.35);}
+function initAmbient() {
+  if(ambientGain||!SoundFX.ctx)return;
+  const c=SoundFX.ctx,b=c.createBuffer(1,c.sampleRate*3,c.sampleRate),data=b.getChannelData(0),R=rng(78);let low=0;
+  for(let i=0;i<data.length;i++){low=(low+(R()*2-1)*.02)/1.02;data[i]=low*3.5;}
+  const source=c.createBufferSource();source.buffer=b;source.loop=true;
+  const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=450;
+  ambientGain=c.createGain();ambientGain.gain.value=0;source.connect(filter);filter.connect(ambientGain);ambientGain.connect(c.destination);source.start();ambientNodes=[source,filter];
+}
+function updateAmbient(){if(ambientGain)ambientGain.gain.setTargetAtTime(FPP.audio&&gameState==='PLAYING'&&!FPP.paused?.13:0,SoundFX.ctx.currentTime,.4);}
+function footstep(dt) {
+  if(!FPP.audio||!FPP.moving||FPP.paused||!SoundFX.ctx)return;
+  FPP.step-=dt;if(FPP.step>0)return;const me=players[myPlayerIndex];FPP.step=me.sprinting?.29:.46;
+  const c=SoundFX.ctx,o=c.createOscillator(),g=c.createGain(),now=c.currentTime;o.type='triangle';o.frequency.setValueAtTime(me.roomId===6?90:130,now);o.frequency.exponentialRampToValueAtTime(35,now+.1);g.gain.setValueAtTime(.035,now);g.gain.exponentialRampToValueAtTime(.001,now+.13);o.connect(g);g.connect(c.destination);o.start(now);o.stop(now+.14);
+}
+function drawMap() {
+  if(byId('mapPanel').classList.contains('hidden'))return;
+  const c=byId('mapCanvas').getContext('2d'),r=rooms[players[myPlayerIndex].roomId],sx=480/r.w,sy=360/r.h;
+  c.fillStyle='#152629';c.fillRect(0,0,480,360);c.strokeStyle='#a39a75';c.strokeRect(90*sx,90*sy,(r.w-180)*sx,(r.h-180)*sy);
+  c.fillStyle='#475b4f';r.obstacles.forEach(o=>c.fillRect(o.x*sx,o.y*sy,o.w*sx,o.h*sy));
+  r.gates.forEach(g=>{c.fillStyle=g.isToMainCourtyard?'#ddbb73':'#7baba8';c.beginPath();c.arc(g.x*sx,g.y*sy,5,0,Math.PI*2);c.fill();c.fillStyle='#cdd6cc';c.font='9px Arial';c.textAlign='center';c.fillText(g.label,g.x*sx,g.y*sy-9);});
+  if(r.clueBoard){c.fillStyle='#dfc689';c.fillRect(r.clueBoard.x*sx-3,r.clueBoard.y*sy-3,6,6);}
+  if(r.id===6)GARDEN_LANDMARKS.forEach((l,i)=>{c.fillStyle=clueReadByTeam&&i===keyLandmarkIndex?'#ead48b':'#778877';c.beginPath();c.arc(l.x*sx,l.y*sy,4,0,7);c.fill();c.font='9px Arial';c.fillText(['Gargoyle','Fountain','Oak','Greenhouse','Mausoleum'][i],l.x*sx,l.y*sy-8);});
+  players.filter(p=>p.roomId===r.id).forEach(p=>{c.save();c.translate(p.x*sx,p.y*sy);c.rotate(p.angle);c.fillStyle=p.index===myPlayerIndex?'#fff':p.color;c.beginPath();c.moveTo(7,0);c.lineTo(-4,-4);c.lineTo(-2,0);c.lineTo(-4,4);c.closePath();c.fill();c.restore();});
+}
+function animateRoom(t,dt) {
+  const r=rooms[FPP.roomId];
+  r.ghosts.forEach((g,i)=>{const m=ghosts3D[i];m.position.set(g.x*S,.07+Math.sin(t*2+i)*.09,g.y*S);m.rotation.set(Math.sin(t+i)*.035,-g.angle-Math.PI/2,Math.sin(t*1.4+i)*.04);m.scale.x=1+Math.sin(t*2.5+i)*.05;});
+  allies3D.forEach(a=>{const p=players[a.index];a.mesh.visible=p&&p.roomId===r.id;if(p){a.mesh.position.set(p.x*S,0,p.y*S);a.mesh.rotation.y=-p.angle-Math.PI/2;}});
+  gateSurfaces.forEach(m=>m.uniforms.time.value=t);
+  if(keyMesh){keyMesh.visible=!teamHasKey;keyMesh.position.y=.72+Math.sin(t*2)*.07;keyMesh.rotation.y=t*.7;}
+  if(waterMesh){waterMesh.material.roughness=.16+Math.sin(t)*.035;waterMesh.position.y=.4+Math.sin(t*1.8)*.006;}
+  if(particles){particles.position.x=Math.sin(t*.13)*.35;particles.position.y=Math.sin(t*.22)*.08;}
+  const sources=torchSources.slice().sort((a,b)=>a.position.distanceToSquared(camera.position)-b.position.distanceToSquared(camera.position));
+  torchPool.forEach((l,i)=>{const s=sources[i];l.visible=!!s;if(s){l.position.copy(s.position);l.color.set(s.color);l.intensity=s.intensity*(1+Math.sin(t*9+s.phase)*.06+Math.sin(t*17+s.phase)*.035);}});
+  torchSources.forEach(s=>{s.flame.scale.y=2+Math.sin(t*11+s.phase)*.2;});
+}
+function renderPlayingState(now,dt) {
+  const me=players[myPlayerIndex];if(!me)return;
+  if(FPP.roomId!==me.roomId)buildRoom(me.roomId);
+  const t=now/1000,walk=FPP.bob&&FPP.moving&&!FPP.paused?Math.sin(t*(me.sprinting?14:10))*.032:0;
+  const height=keys.KeyC?1.08:1.68;
+  camera.position.set(me.x*S,height+walk,me.y*S);camera.rotation.set(FPP.pitch,-me.angle-Math.PI/2,0,'YXZ');
+  camera.fov+=(FPP.fov+(me.sprinting&&FPP.moving?5:0)-camera.fov)*Math.min(1,dt*5);camera.updateProjectionMatrix();
+  hand.visible=true;hand.position.set(.28+walk*.3,-.32+Math.abs(walk)*.35,-.48);hand.rotation.z=walk*.4;
+  flashLight.visible=FPP.flashlight;const direction=new THREE.Vector3();camera.getWorldDirection(direction);
+  flashLight.position.copy(camera.position).add(new THREE.Vector3(.12,-.12,0).applyQuaternion(camera.quaternion));flashTarget.position.copy(camera.position).addScaledVector(direction,12);flashTarget.updateMatrixWorld();
+  animateRoom(t,dt);
+  const danger=Math.max(0,...rooms[me.roomId].ghosts.map(g=>g.exposure&&g.exposure[myPlayerIndex]||0));
+  byId('danger').style.opacity=danger>.02?'1':'0';byId('dangerFill').style.width=(danger*100)+'%';
+  const degrees=((me.angle*180/Math.PI+90)%360+360)%360,names=['N','NE','E','SE','S','SW','W','NW'];byId('compass').textContent=names[Math.round(degrees/45)%8]+'  ·  '+Math.round(degrees)+'°';
+  byId('stance').textContent=(keys.KeyC?'CROUCHED':me.sprinting&&FPP.moving?'SPRINTING':'STANDING')+' · LIGHT '+(FPP.flashlight?'ON':'OFF');
+  byId('lookHint').style.display=document.pointerLockElement===canvas||FPP.coarse||FPP.paused?'none':'block';
+  document.body.classList.toggle('touch-playing',FPP.coarse&&!FPP.paused);
+  FPP.transition=Math.max(0,FPP.transition-dt*1.8);byId('transitionVeil').style.opacity=FPP.transition*.9;
+  drawMap();renderer.render(scene,camera);footstep(dt);
+}
+let cinematicTime=0;
+function triggerRealisticExitCinematic(winnerName,broadcast,replay=false) {
+  if(gameState==='CINEMATIC'||(gameState==='VICTORY'&&!replay))return;
+  if(!replay){escapedByPlayerName=cleanName(winnerName||players[myPlayerIndex].name);escapeDurationSec=Math.max(1,Math.round((performance.now()-startTimeMs)/1000));}
+  FPP.paused=false;gameState='CINEMATIC';cinematicTime=0;releaseLook();clearKeys();
+  for(const id of ['hud','fppHUD','pauseMenu','interactPrompt','clueModal','victoryOverlay','mapPanel'])byId(id).classList.add('hidden');
+  byId('cinemaBars').classList.remove('hidden');byId('cinemaCaption').classList.remove('hidden');document.body.classList.remove('touch-playing');
+  byId('transitionVeil').style.opacity=0;buildRoom(7);ghosts3D.forEach(m=>m.visible=false);allies3D.forEach(a=>a.mesh.visible=false);hand.visible=false;flashLight.visible=false;
+  const x=rooms[7].mainExitGate.x*S,z=rooms[7].mainExitGate.y*S;
+  soulMeshes=Array.from({length:24},(_,i)=>{const m=makeGhost(0xc2dfd3);m.userData.delay=i*.2;m.visible=false;m.position.set(x,0,z);return m;});
+  SoundFX.playExodusChord();updateAmbient();
+}
+function replayEndingCinematic(){triggerRealisticExitCinematic(escapedByPlayerName,false,true);}
+function updateAndRenderCinematic(dt) {
+  cinematicTime+=dt;const t=cinematicTime,x=rooms[7].mainExitGate.x*S,z=rooms[7].mainExitGate.y*S;
+  const open=smooth((t-.5)/3.5);exitHinges[0].rotation.y=-open*1.4;exitHinges[1].rotation.y=open*1.4;
+  if(t<5.5){const k=smooth(t/5.5);camera.position.set(x+.1*Math.sin(t),1.65,z+6-k*9);camera.lookAt(x,2.2,z-10);}
+  else if(t<9){const k=smooth((t-5.5)/3.5);camera.position.set(x-3*k,1.65+k*2,z-3-k*7);camera.lookAt(x,2.2+k*2,z-10+13*k);}
+  else {const k=smooth((t-9)/9);camera.position.set(x-3+9*k,3.65+4*k,z-10-15*k);camera.lookAt(x,4+4*k,z);}
+  camera.fov=70;camera.updateProjectionMatrix();
+  const dawn=smooth((t-7)/11);scene.background.set(0x111f28).lerp(new THREE.Color(0x738b8c),dawn*.7);scene.fog.color.copy(scene.background);scene.fog.density=.019-dawn*.005;hemiLight.intensity=.72+dawn*.8;moonLight.intensity=1.8+dawn;moonLight.color.set(0x9abbd2).lerp(new THREE.Color(0xffd3a1),dawn);
+  soulMeshes.forEach((m,i)=>{const a=t-6-i*.2;m.visible=a>0&&a<9;if(!m.visible)return;const q=clamp(a/9,0,1),angle=i*2.399+a*.6;
+    m.position.set(x+Math.sin(angle)*q*8,.2+q*q*30,z-1-q*8+Math.cos(angle)*q*3);m.rotation.y=angle;m.scale.setScalar((.65+i%3*.1)*(1-q*.45));m.userData.cloak.opacity=(1-smooth((q-.6)/.4))*.65;});
+  gateSurfaces.forEach(m=>m.uniforms.time.value=t);torchPool.forEach(l=>l.intensity=12);
+  byId('cinemaChapter').textContent=t<5.5?'I / THE LOCK BREAKS':t<11?'II / THE LAST WATCH ENDS':'III / DAWN BEYOND THE WALL';
+  byId('cinemaLine').textContent=t<5.5?'The gate remembers the living.':t<11?'Twenty-four souls. Finally free.':'You leave the darkness behind.';
+  renderer.render(scene,camera);
+  if(t>=19){gameState='VICTORY';byId('cinemaBars').classList.add('hidden');byId('cinemaCaption').classList.add('hidden');showVictorySummary();}
+}
+function initialize3D() {
+  if(typeof THREE==='undefined'){fatal('The 3D engine could not load. Connect to the internet and reload. This edition loads Three.js from jsDelivr; multiplayer also needs PeerJS.');return;}
+  try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}catch(e){fatal('This browser could not create a WebGL renderer. Try a recent Safari or Chrome with hardware acceleration enabled.');return;}
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x111f28);scene.fog=new THREE.FogExp2(0x111f28,.024);
+  camera=new THREE.PerspectiveCamera(FPP.fov,innerWidth/innerHeight,.06,180);scene.add(camera);
+  hemiLight=new THREE.HemisphereLight(0xa3b8c7,0x282619,.72);scene.add(hemiLight);
+  moonLight=new THREE.DirectionalLight(0xa7c8df,1.8);scene.add(moonLight);scene.add(moonLight.target);moonLight.shadow.mapSize.set(2048,2048);Object.assign(moonLight.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:80});moonLight.shadow.bias=-.0003;moonLight.shadow.normalBias=.03;
+  flashLight=new THREE.SpotLight(0xffe5b9,75,24,.46,.65,1.5);flashLight.shadow.bias=-.0001;flashLight.shadow.normalBias=.02;flashLight.shadow.camera.near=.2;flashLight.shadow.camera.far=25;scene.add(flashLight);flashTarget=new THREE.Object3D();scene.add(flashTarget);flashLight.target=flashTarget;
+  for(let i=0;i<6;i++){const l=new THREE.PointLight(0xffb573,15,11,1.7);scene.add(l);torchPool.push(l);}
+  materials.stone=surface('stone');materials.floor=surface('floor');materials.grass=surface('grass');materials.wood=surface('wood');
+  materials.trim=new THREE.MeshStandardMaterial({color:0x777b72,roughness:.88});materials.hedge=surface('grass');materials.hedge.color.set(0x506344);materials.leaf=new THREE.MeshStandardMaterial({color:0x536546,roughness:1});
+  materials.iron=new THREE.MeshStandardMaterial({color:0x292f30,metalness:.75,roughness:.42});materials.brass=new THREE.MeshStandardMaterial({color:0xba9861,metalness:.7,roughness:.28});materials.black=new THREE.MeshStandardMaterial({color:0x060a0c,roughness:1});materials.skin=new THREE.MeshStandardMaterial({color:0x99806a,roughness:.9});materials.cloth=new THREE.MeshStandardMaterial({color:0x4e2524,roughness:1});materials.clay=new THREE.MeshStandardMaterial({color:0x705646,roughness:.95});materials.glass=new THREE.MeshStandardMaterial({color:0x9ac3b0,transparent:true,opacity:.16,metalness:.2,roughness:.17,side:THREE.DoubleSide});materials.fire=new THREE.MeshBasicMaterial({color:0xffcf84});materials.eyes=new THREE.MeshBasicMaterial({color:0xe8906c});
+  glowTexture=canvasTexture(128,128,c=>{const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fffaeccc');g.addColorStop(.2,'#eee4b866');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,128,128);});
+  hand=new THREE.Group();camera.add(hand);const body=cylinder(0,0,0,.055,.06,.24,materials.iron,hand,16);body.rotation.x=Math.PI/2;const lens=cylinder(0,0,-.15,.08,.065,.1,materials.brass,hand,16);lens.rotation.x=Math.PI/2;const grip=sphere(.015,-.055,.06,.065,materials.skin,hand);grip.scale.set(.8,1.1,1.5);const sleeve=cylinder(.04,-.18,.16,.07,.11,.3,materials.cloth,hand);sleeve.rotation.x=.5;hand.traverse(o=>o.castShadow=false);
+  const R=rng(713),stars=new Float32Array(400*3);for(let i=0;i<400;i++){const a=R()*Math.PI*2,b=R()*.8+.15;stars[i*3]=Math.cos(a)*100*Math.cos(b)+20;stars[i*3+1]=Math.sin(b)*100;stars[i*3+2]=Math.sin(a)*100*Math.cos(b)+15;}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xb6c2bf,size:.11,fog:false,transparent:true,opacity:.6})));
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(1.8,24,16),new THREE.MeshBasicMaterial({color:0xd8e0cf,fog:false}));moon.position.set(-25,38,-45);scene.add(moon);glow(-25,38,-45,0xa9c4d2,15,scene,.18);
+  FPP.ready=true;setupControls();applyQuality(FPP.coarse?'low':'balanced');window.addEventListener('resize',resize3D);
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();FPP.ready=false;fatal('The graphics context was interrupted. Reload to restore the scene. Your original game file is unaffected.');});
+  buildFortWorld(1337);buildRoom(6);hand.visible=false;flashLight.visible=false;
+  requestAnimationFrame(masterLoop);
+}
+function masterLoop(now) {
+  const dt=Math.min(.05,(now-FPP.last)/1000);FPP.last=now;if(!FPP.ready)return;
+  FPP.time+=dt;FPP.frames++;FPP.elapsed+=dt;if(FPP.elapsed>=1){FPP.fps=Math.round(FPP.frames/FPP.elapsed);FPP.elapsed=0;FPP.frames=0;}
+  if(gameState==='PLAYING'){
+    initAmbient();updateAmbient();
+    const modalOpen=!byId('clueModal').classList.contains('hidden');
+    if((!FPP.paused&&!modalOpen)||isMultiplayer)updateGame(dt);
+    renderPlayingState(now,dt);
+  }else if(gameState==='CINEMATIC')updateAndRenderCinematic(dt);
+  else if(gameState==='MENU'){
+    camera.position.set(20+Math.sin(FPP.time*.04)*1.5,1.9,22);camera.lookAt(24,2.2,13);animateRoom(FPP.time,dt);renderer.render(scene,camera);
+  }
+  requestAnimationFrame(masterLoop);
+}
+initialize3D();
+
+  </script>
+</body>
+</html>
